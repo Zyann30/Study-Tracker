@@ -35,6 +35,7 @@ const DEFAULT_POMODORO: PomodoroState = {
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
+  accent: 'sage',
   soundVolume: 0.7,
   autoStartBreaks: false,
   desktopNotifications: false,
@@ -117,6 +118,10 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [data.settings.theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = data.settings.accent;
+  }, [data.settings.accent]);
 
   useEffect(() => {
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);

@@ -1,5 +1,7 @@
 export type Theme = 'light' | 'dark';
 
+export type AccentTheme = 'sage' | 'ocean' | 'lavender' | 'rose' | 'amber';
+
 export type TimerMode = 'pomodoro' | 'shortBreak' | 'longBreak';
 
 export type TimerStatus = 'idle' | 'running' | 'paused';
@@ -56,6 +58,7 @@ export interface BibleQuoteState {
 
 export interface Settings {
   theme: Theme;
+  accent: AccentTheme;
   soundVolume: number;
   autoStartBreaks: boolean;
   desktopNotifications: boolean;

@@ -8,8 +8,9 @@ import {
   Download,
   Upload,
   Save,
+  Palette,
 } from 'lucide-react';
-import type { Settings } from '@/types';
+import type { AccentTheme, Settings } from '@/types';
 
 interface SettingsProps {
   settings: Settings;
@@ -20,6 +21,14 @@ interface SettingsProps {
 
 const sectionTitleClass =
   'mb-3 flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white';
+
+const ACCENTS: { value: AccentTheme; label: string; color: string }[] = [
+  { value: 'sage', label: 'Sage', color: '#6b8a78' },
+  { value: 'ocean', label: 'Ocean', color: '#397086' },
+  { value: 'lavender', label: 'Lavender', color: '#7755a1' },
+  { value: 'rose', label: 'Rose', color: '#ab4356' },
+  { value: 'amber', label: 'Amber', color: '#a96c2d' },
+];
 
 export function SettingsPage({
   settings,
@@ -104,6 +113,40 @@ export function SettingsPage({
               <Moon className="h-4 w-4" /> Dark
             </button>
           </div>
+        </div>
+
+        <div>
+          <h2 className={sectionTitleClass}>
+            <Palette className="h-4 w-4 text-sage-600 dark:text-sage-400" />
+            Accent color
+          </h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {ACCENTS.map((accent) => {
+              const isActive = settings.accent === accent.value;
+              return (
+                <button
+                  key={accent.value}
+                  type="button"
+                  onClick={() => onSettingsChange({ accent: accent.value })}
+                  aria-pressed={isActive}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 focus-visible:ring-offset-2 ${
+                    isActive
+                      ? 'border-sage-400 bg-sage-50 text-slate-900 shadow-sm dark:border-sage-500/60 dark:bg-sage-600/15 dark:text-white'
+                      : 'border-sage-200 bg-white text-slate-600 hover:bg-sage-50 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span
+                    className="h-5 w-5 shrink-0 rounded-full border border-black/10 shadow-sm"
+                    style={{ backgroundColor: accent.color }}
+                  />
+                  {accent.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Applies to buttons, highlights, and timer accents across the app.
+          </p>
         </div>
 
         <div>
