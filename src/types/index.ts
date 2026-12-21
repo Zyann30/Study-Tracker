@@ -17,7 +17,7 @@ export interface PomodoroState {
   roundCount: number;
   dailyTotalSeconds: number;
   lastActiveDate: string;
-  sessionStartTime: number | null;
+  runEndsAt: number | null;
   customDurations: {
     pomodoro: number;
     shortBreak: number;

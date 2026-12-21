@@ -61,6 +61,8 @@ interface PomodoroTimerProps {
   pauseTimer: () => void;
   resetTimer: (mode?: TimerMode) => void;
   onSessionComplete: () => void;
+  soundVolume?: number;
+  notificationsEnabled?: boolean;
 }
 
 export function PomodoroTimer({
@@ -69,55 +71,74 @@ export function PomodoroTimer({
   pauseTimer,
   resetTimer,
   onSessionComplete,
+  soundVolume = 0.7,
+  notificationsEnabled = false,
 }: PomodoroTimerProps) {
-  const notificationPermissionRef = useRef<NotificationPermission | null>(null);
+  const completionHandledRef = useRef(false);
 
   useEffect(() => {
-    if (typeof Notification !== 'undefined' && notificationPermissionRef.current === null) {
-      Notification.requestPermission().then((perm) => {
-        notificationPermissionRef.current = perm;
-      });
-    }
-  }, []);
+    if (!notificationsEnabled) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    try {
+      Promise.resolve(Notification.requestPermission()).catch(() => {});
+    } catch {}
+  }, [notificationsEnabled]);
 
   const playChime = useCallback(() => {
+    if (soundVolume <= 0) return;
     try {
       const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext?: new () => AudioContext }).webkitAudioContext;
       if (AudioContextClass) {
         const ctx = new AudioContextClass();
+        if (ctx.state === 'suspended') {
+          Promise.resolve(ctx.resume()).catch(() => {});
+        }
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(523.25, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.5);
-        gain.gain.setValueAtTime(0.1, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.2 * Math.min(1, soundVolume), ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        osc.onended = () => {
+          Promise.resolve(ctx.close()).catch(() => {});
+        };
         osc.start();
         osc.stop(ctx.currentTime + 0.5);
       }
     } catch {}
-  }, []);
+  }, [soundVolume]);
 
   const showNotification = useCallback(() => {
-    if (notificationPermissionRef.current === 'granted') {
-      try {
-        new Notification('Session Complete!', {
-          body: `Your ${MODE_LABELS[state.mode]} session has finished.`,
-          icon: '/favicon.svg',
-        });
-      } catch {}
-    }
-  }, [state.mode]);
+    if (!notificationsEnabled) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try {
+      new Notification('Session Complete!', {
+        body: `Your ${MODE_LABELS[state.mode]} session has finished.`,
+        icon: '/favicon.svg',
+      });
+    } catch {}
+  }, [notificationsEnabled, state.mode]);
 
   useEffect(() => {
-    if (state.status === 'idle' && state.remainingSeconds === 0 && state.sessionStartTime === null) {
-      playChime();
-      showNotification();
-      onSessionComplete();
-      document.title = `✅ Session Complete | Tun-anan Hub`;
-    } else if (state.status === 'running' || state.status === 'paused') {
+    const isComplete =
+      state.status === 'idle' && state.remainingSeconds === 0 && state.runEndsAt === null;
+
+    if (isComplete) {
+      if (!completionHandledRef.current) {
+        completionHandledRef.current = true;
+        playChime();
+        showNotification();
+        onSessionComplete();
+        document.title = `Session Complete | Tun-anan Hub`;
+      }
+      return;
+    }
+
+    if (state.status === 'running' || state.status === 'paused') {
+      completionHandledRef.current = false;
       const minutes = Math.floor(state.remainingSeconds / 60);
       const seconds = state.remainingSeconds % 60;
       document.title = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')} - ${MODE_LABELS[state.mode]} | Tun-anan Hub`;

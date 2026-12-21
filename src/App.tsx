@@ -34,9 +34,70 @@ const DEFAULT_POMODORO: PomodoroState = {
   roundCount: 0,
   dailyTotalSeconds: 0,
   lastActiveDate: new Date().toDateString(),
-  sessionStartTime: null,
+  runEndsAt: null,
   customDurations: { pomodoro: 25, shortBreak: 5, longBreak: 15 },
 };
+
+const DEFAULT_MODE_MINUTES: Record<TimerMode, number> = {
+  pomodoro: 25,
+  shortBreak: 5,
+  longBreak: 15,
+};
+
+function getPomodoroDurationSeconds(pomodoro: PomodoroState, mode: TimerMode): number {
+  const rawMinutes = pomodoro.customDurations?.[mode];
+  const minutes =
+    typeof rawMinutes === 'number' && Number.isFinite(rawMinutes) && rawMinutes > 0
+      ? rawMinutes
+      : DEFAULT_MODE_MINUTES[mode];
+  return Math.max(1, Math.round(minutes * 60));
+}
+
+function normalizeMinutes(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function normalizeDurations(raw?: Partial<Record<TimerMode, number>>): Record<TimerMode, number> {
+  return {
+    pomodoro: normalizeMinutes(raw?.pomodoro, DEFAULT_MODE_MINUTES.pomodoro),
+    shortBreak: normalizeMinutes(raw?.shortBreak, DEFAULT_MODE_MINUTES.shortBreak),
+    longBreak: normalizeMinutes(raw?.longBreak, DEFAULT_MODE_MINUTES.longBreak),
+  };
+}
+
+function normalizePomodoro(raw?: Partial<PomodoroState>): PomodoroState {
+  const merged: PomodoroState = {
+    ...DEFAULT_POMODORO,
+    ...raw,
+    customDurations: normalizeDurations(raw?.customDurations),
+  };
+  if (merged.mode !== 'pomodoro' && merged.mode !== 'shortBreak' && merged.mode !== 'longBreak') {
+    merged.mode = 'pomodoro';
+  }
+  if (merged.status !== 'running' && merged.status !== 'paused' && merged.status !== 'idle') {
+    merged.status = 'idle';
+  }
+  if (!Number.isFinite(merged.roundCount) || merged.roundCount < 0) merged.roundCount = 0;
+  if (!Number.isFinite(merged.dailyTotalSeconds) || merged.dailyTotalSeconds < 0) {
+    merged.dailyTotalSeconds = 0;
+  }
+  if (!Number.isFinite(merged.remainingSeconds)) merged.remainingSeconds = 0;
+  if (merged.status === 'running') {
+    if (typeof merged.runEndsAt !== 'number' || !Number.isFinite(merged.runEndsAt)) {
+      merged.status = 'paused';
+      merged.runEndsAt = null;
+    }
+  } else {
+    merged.runEndsAt = null;
+    if (merged.status === 'paused' && merged.remainingSeconds <= 0) {
+      merged.status = 'idle';
+    }
+    if (merged.status === 'idle') {
+      merged.remainingSeconds = getPomodoroDurationSeconds(merged, merged.mode);
+    }
+  }
+  return merged;
+}
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
@@ -62,31 +123,36 @@ function getDailyVerseIndex(): number {
 
 const STORAGE_KEY = 'studyspace_data';
 
+function buildUserData(parsed: Partial<UserData>): UserData {
+  const settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    ...parsed.settings,
+    customDurations: normalizeDurations(parsed.settings?.customDurations),
+  };
+  const pomodoroRaw = parsed.pomodoro
+    ? { ...parsed.pomodoro, customDurations: settings.customDurations }
+    : undefined;
+  return {
+    pomodoro: normalizePomodoro(pomodoroRaw),
+    notes: parsed.notes ?? [],
+    tasks: parsed.tasks ?? [],
+    bible: {
+      ...DEFAULT_BIBLE,
+      ...parsed.bible,
+      bookmarkedVerseIds: parsed.bible?.bookmarkedVerseIds ?? [],
+    },
+    settings,
+    studyHistory: parsed.studyHistory ?? [],
+    todayStudySeconds: parsed.todayStudySeconds ?? 0,
+  };
+}
+
 function loadData(): UserData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<UserData>;
-      return {
-        pomodoro: { ...DEFAULT_POMODORO, ...parsed.pomodoro },
-        notes: parsed.notes ?? [],
-        tasks: parsed.tasks ?? [],
-        bible: { ...DEFAULT_BIBLE, ...parsed.bible },
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-        studyHistory: parsed.studyHistory ?? [],
-        todayStudySeconds: parsed.todayStudySeconds ?? 0,
-      };
-    }
+    if (raw) return buildUserData(JSON.parse(raw) as Partial<UserData>);
   } catch {}
-  return {
-    pomodoro: DEFAULT_POMODORO,
-    notes: [],
-    tasks: [],
-    bible: DEFAULT_BIBLE,
-    settings: DEFAULT_SETTINGS,
-    studyHistory: [],
-    todayStudySeconds: 0,
-  };
+  return buildUserData({});
 }
 
 function saveData(data: UserData) {
@@ -98,11 +164,12 @@ function saveData(data: UserData) {
 async function syncToSupabase(data: UserData) {
   if (!supabase) return;
   try {
-    await supabase.from('study_data').upsert({
+    const { error } = await supabase.from('study_data').upsert({
       user_id: 'local_user',
       data,
       updated_at: new Date().toISOString(),
     });
+    if (error) console.warn('Supabase sync failed:', error.message);
   } catch {}
 }
 
@@ -147,6 +214,7 @@ export default function App() {
       const now = new Date().toDateString();
       if (data.pomodoro.lastActiveDate !== now) {
         setData((prev: UserData) => {
+          if (prev.pomodoro.lastActiveDate === now) return prev;
           const historyEntry: StudySession = {
             date: prev.pomodoro.lastActiveDate,
             totalSeconds: prev.todayStudySeconds,
@@ -159,9 +227,10 @@ export default function App() {
               lastActiveDate: now,
               dailyTotalSeconds: 0,
               roundCount: 0,
-              remainingSeconds: prev.pomodoro.customDurations.pomodoro * 60,
+              mode: 'pomodoro',
+              remainingSeconds: getPomodoroDurationSeconds(prev.pomodoro, 'pomodoro'),
               status: 'idle',
-              sessionStartTime: null,
+              runEndsAt: null,
             },
             todayStudySeconds: 0,
             studyHistory: [...prev.studyHistory.slice(-6), historyEntry],
@@ -173,13 +242,144 @@ export default function App() {
   }, [data.pomodoro.lastActiveDate, data.todayStudySeconds, data.pomodoro.roundCount]);
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      const isTyping =
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        (e.target as HTMLElement).isContentEditable;
+    if (data.pomodoro.status !== 'running' || data.pomodoro.runEndsAt == null) return;
+    const tick = () => {
+      setData((prev: UserData) => {
+        if (prev.pomodoro.status !== 'running' || prev.pomodoro.runEndsAt == null) return prev;
+        const remaining = Math.max(
+          0,
+          Math.ceil((prev.pomodoro.runEndsAt - Date.now()) / 1000)
+        );
+        if (remaining === prev.pomodoro.remainingSeconds) return prev;
+        if (remaining === 0) {
+          return {
+            ...prev,
+            pomodoro: {
+              ...prev.pomodoro,
+              remainingSeconds: 0,
+              status: 'idle' as const,
+              runEndsAt: null,
+            },
+          };
+        }
+        return { ...prev, pomodoro: { ...prev.pomodoro, remainingSeconds: remaining } };
+      });
+    };
+    tick();
+    const id = setInterval(tick, 250);
+    return () => clearInterval(id);
+  }, [data.pomodoro.status, data.pomodoro.runEndsAt]);
 
-      if (e.code === 'Space' && !isTyping) {
+  const handlePomodoroStart = useCallback(() => {
+    setData((prev: UserData) => {
+      const { pomodoro } = prev;
+      if (pomodoro.status === 'running') return prev;
+      const remaining =
+        pomodoro.remainingSeconds > 0
+          ? pomodoro.remainingSeconds
+          : getPomodoroDurationSeconds(pomodoro, pomodoro.mode);
+      return {
+        ...prev,
+        pomodoro: {
+          ...pomodoro,
+          status: 'running' as const,
+          remainingSeconds: remaining,
+          runEndsAt: Date.now() + remaining * 1000,
+        },
+      };
+    });
+  }, []);
+
+  const handlePomodoroPause = useCallback(() => {
+    setData((prev: UserData) => {
+      const { pomodoro } = prev;
+      if (pomodoro.status !== 'running') return prev;
+      const remaining =
+        pomodoro.runEndsAt != null
+          ? Math.max(0, Math.ceil((pomodoro.runEndsAt - Date.now()) / 1000))
+          : pomodoro.remainingSeconds;
+      return {
+        ...prev,
+        pomodoro: {
+          ...pomodoro,
+          remainingSeconds: remaining,
+          status: remaining > 0 ? ('paused' as const) : ('idle' as const),
+          runEndsAt: null,
+        },
+      };
+    });
+  }, []);
+
+  const handlePomodoroReset = useCallback(
+    (mode?: TimerMode) => {
+      setData((prev: UserData) => {
+        const nextMode = mode ?? prev.pomodoro.mode;
+        const duration = getPomodoroDurationSeconds(prev.pomodoro, nextMode);
+        return {
+          ...prev,
+          pomodoro: {
+            ...prev.pomodoro,
+            mode: nextMode,
+            remainingSeconds: duration,
+            status: 'idle' as const,
+            runEndsAt: null,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handlePomodoroComplete = useCallback(() => {
+    setData((prev: UserData) => {
+      const { pomodoro } = prev;
+      if (pomodoro.mode === 'pomodoro') {
+        const focusSeconds = getPomodoroDurationSeconds(pomodoro, 'pomodoro');
+        const roundCount = pomodoro.roundCount + 1;
+        const nextMode: TimerMode = roundCount % 4 === 0 ? 'longBreak' : 'shortBreak';
+        const nextDuration = getPomodoroDurationSeconds(pomodoro, nextMode);
+        const autoStart = prev.settings.autoStartBreaks;
+        return {
+          ...prev,
+          todayStudySeconds: prev.todayStudySeconds + focusSeconds,
+          pomodoro: {
+            ...pomodoro,
+            roundCount,
+            dailyTotalSeconds: pomodoro.dailyTotalSeconds + focusSeconds,
+            mode: nextMode,
+            remainingSeconds: nextDuration,
+            status: autoStart ? ('running' as const) : ('idle' as const),
+            runEndsAt: autoStart ? Date.now() + nextDuration * 1000 : null,
+          },
+        };
+      }
+      return {
+        ...prev,
+        pomodoro: {
+          ...pomodoro,
+          mode: 'pomodoro' as const,
+          remainingSeconds: getPomodoroDurationSeconds(pomodoro, 'pomodoro'),
+          status: 'idle' as const,
+          runEndsAt: null,
+        },
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+      const isInteractive = Boolean(
+        target?.closest('button, a, input, textarea, select, [contenteditable="true"]')
+      );
+      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
+
+      if (e.code === 'Space' && !isInteractive && !hasModifier) {
         e.preventDefault();
         if (data.pomodoro.status === 'running') {
           handlePomodoroPause();
@@ -197,78 +397,14 @@ export default function App() {
       }
 
       if (e.key === 'f' || e.key === 'F') {
+        if (isTyping || hasModifier) return;
         e.preventDefault();
         setFocusMode((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [data.pomodoro.status, data]);
-
-  const handlePomodoroStart = useCallback(() => {
-    setData((prev: UserData) => {
-      const now = Date.now();
-      return {
-        ...prev,
-        pomodoro: {
-          ...prev.pomodoro,
-          status: 'running' as const,
-          sessionStartTime: prev.pomodoro.sessionStartTime ?? now,
-        },
-      };
-    });
-  }, []);
-
-  const handlePomodoroPause = useCallback(() => {
-    setData((prev: UserData) => ({
-      ...prev,
-      pomodoro: { ...prev.pomodoro, status: 'paused' as const },
-    }));
-  }, []);
-
-  const handlePomodoroReset = useCallback(
-    (mode?: TimerMode) => {
-      setData((prev: UserData) => {
-        const m = mode ?? prev.pomodoro.mode;
-        const duration = prev.pomodoro.customDurations[m] * 60;
-        return {
-          ...prev,
-          pomodoro: {
-            ...prev.pomodoro,
-            mode: m,
-            remainingSeconds: duration,
-            status: 'idle' as const,
-            sessionStartTime: null,
-          },
-        };
-      });
-    },
-    []
-  );
-
-  const handlePomodoroComplete = useCallback(() => {
-    setData((prev: UserData) => {
-      const nextRound = prev.pomodoro.roundCount + 1;
-      const isLongBreakRound = nextRound % 4 === 0;
-      const newMode: TimerMode = isLongBreakRound
-        ? 'longBreak'
-        : nextRound % 2 === 0
-          ? 'shortBreak'
-          : 'pomodoro';
-      const duration = prev.pomodoro.customDurations[newMode] * 60;
-      return {
-        ...prev,
-        pomodoro: {
-          ...prev.pomodoro,
-          roundCount: nextRound,
-          mode: newMode,
-          remainingSeconds: duration,
-          status: 'idle' as const,
-          sessionStartTime: null,
-        },
-      };
-    });
-  }, []);
+  }, [data, handlePomodoroStart, handlePomodoroPause]);
 
   const handleNoteChange = useCallback(
     (id: string, updates: Partial<Note>) => {
@@ -349,10 +485,20 @@ export default function App() {
   }, []);
 
   const handleSettingsChange = useCallback((updates: Partial<Settings>) => {
-    setData((prev: UserData) => ({
-      ...prev,
-      settings: { ...prev.settings, ...updates },
-    }));
+    setData((prev: UserData) => {
+      const settings: Settings = { ...prev.settings, ...updates };
+      if (!updates.customDurations) return { ...prev, settings };
+      const customDurations = normalizeDurations(settings.customDurations);
+      const pomodoro: PomodoroState = {
+        ...prev.pomodoro,
+        customDurations,
+        remainingSeconds:
+          prev.pomodoro.status === 'idle'
+            ? getPomodoroDurationSeconds({ ...prev.pomodoro, customDurations }, prev.pomodoro.mode)
+            : prev.pomodoro.remainingSeconds,
+      };
+      return { ...prev, settings: { ...settings, customDurations }, pomodoro };
+    });
   }, []);
 
   const handleExportData = useCallback(() => {
@@ -362,15 +508,7 @@ export default function App() {
   const handleImportData = useCallback((json: string) => {
     try {
       const parsed = JSON.parse(json) as Partial<UserData>;
-      setData({
-        pomodoro: { ...DEFAULT_POMODORO, ...parsed.pomodoro },
-        notes: parsed.notes ?? [],
-        tasks: parsed.tasks ?? [],
-        bible: { ...DEFAULT_BIBLE, ...parsed.bible },
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-        studyHistory: parsed.studyHistory ?? [],
-        todayStudySeconds: parsed.todayStudySeconds ?? 0,
-      });
+      setData(buildUserData(parsed));
     } catch {}
   }, []);
 
@@ -430,6 +568,8 @@ export default function App() {
             pauseTimer={handlePomodoroPause}
             resetTimer={handlePomodoroReset}
             onSessionComplete={handlePomodoroComplete}
+            soundVolume={data.settings.soundVolume}
+            notificationsEnabled={data.settings.desktopNotifications}
           />
         </div>
       ) : (
@@ -459,6 +599,8 @@ export default function App() {
                   pauseTimer={handlePomodoroPause}
                   resetTimer={handlePomodoroReset}
                   onSessionComplete={handlePomodoroComplete}
+                  soundVolume={data.settings.soundVolume}
+                  notificationsEnabled={data.settings.desktopNotifications}
                 />
               </Panel>
 
