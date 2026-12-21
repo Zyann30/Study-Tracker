@@ -1,72 +1,105 @@
-import { useCallback } from 'react';
-import { BookOpen, Shuffle, Bookmark, ChevronRight } from 'lucide-react';
-import type { BibleQuote } from '@/types';
+import { useEffect } from 'react';
+import { BookOpen, Bookmark, ChevronRight } from 'lucide-react';
 import { BIBLE_QUOTES } from '@/lib/quotes';
 
-interface BibleQuoteProps {
+const VERSE_ROTATE_MS = 20_000;
+
+interface BibleVerseCardProps {
   currentIndex: number;
   bookmarkedIds: string[];
-  setCurrentIndex: (i: number) => void;
-  toggleBookmark: (id: string) => void;
+  onNext: () => void;
+  onToggleBookmark: (id: string) => void;
 }
 
-export function BibleQuote({
+export function BibleVerseCard({
   currentIndex,
   bookmarkedIds,
-  setCurrentIndex,
-  toggleBookmark,
-}: BibleQuoteProps) {
-  const quote = BIBLE_QUOTES[currentIndex];
+  onNext,
+  onToggleBookmark,
+}: BibleVerseCardProps) {
+  const safeIndex =
+    ((currentIndex % BIBLE_QUOTES.length) + BIBLE_QUOTES.length) % BIBLE_QUOTES.length;
+  const quote = BIBLE_QUOTES[safeIndex];
   const isBookmarked = bookmarkedIds.includes(quote.id);
 
-  const next = useCallback(() => {
-    setCurrentIndex((currentIndex + 1) % BIBLE_QUOTES.length);
-  }, [setCurrentIndex, currentIndex]);
+  useEffect(() => {
+    const timer = window.setInterval(onNext, VERSE_ROTATE_MS);
+    return () => window.clearInterval(timer);
+  }, [onNext, safeIndex]);
 
   return (
-    <section className="card flex flex-col h-full bg-cream-50 dark:bg-slate-800/50 border-sage-200 dark:border-slate-700">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-earth-600" />
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Bible Verse</h2>
+    <section className="card flex h-full min-h-[320px] flex-col">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="icon-tile">
+            <BookOpen className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Bible Verse</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              A word for your study
+            </p>
+          </div>
         </div>
-        <button
-          onClick={next}
-          className="p-2 rounded-md text-slate-500 hover:text-sage-600 hover:bg-sage-50 transition-colors dark:text-slate-400 dark:hover:text-sage-400 dark:hover:bg-slate-700"
-          aria-label="Next verse"
+        <span
+          className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300"
+          title="Verse changes automatically every 20 seconds"
         >
-          <Shuffle className="w-4 h-4" />
-        </button>
+          Auto · 20s
+        </span>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center text-center p-6">
-        <blockquote className="text-xl font-serif italic text-slate-800 dark:text-slate-200 leading-relaxed mb-4">
-          "{quote.verse}"
+      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+        <blockquote
+          key={quote.id}
+          className="verse-enter max-w-md text-lg font-serif italic leading-relaxed text-slate-800 sm:text-xl dark:text-slate-100"
+        >
+          &ldquo;{quote.verse}&rdquo;
         </blockquote>
-        <cite className="text-sm font-semibold text-sage-700 dark:text-sage-400 tracking-wide uppercase">
+        <cite className="mt-4 text-sm font-semibold uppercase tracking-wide text-sage-700 not-italic dark:text-sage-300">
           {quote.reference}
         </cite>
-        <span className="text-xs text-slate-400 mt-1">{quote.translation}</span>
+        <span className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+          {quote.translation}
+        </span>
       </div>
 
-      <div className="px-4 py-3 border-t border-sage-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800/30 flex items-center justify-between">
+      <div
+        className="h-1 w-full overflow-hidden rounded-full bg-sage-100 dark:bg-slate-700"
+        aria-hidden="true"
+      >
+        <div key={quote.id} className="verse-progress h-full rounded-full bg-sage-500" />
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-3">
         <button
-          onClick={() => toggleBookmark(quote.id)}
-          className={`p-1.5 rounded-md transition-colors ${
-            isBookmarked
-              ? 'text-amber-500 bg-amber-50 dark:bg-amber-900/20'
-              : 'text-slate-400 hover:text-sage-600 hover:bg-sage-50 dark:text-slate-500 dark:hover:text-sage-400 dark:hover:bg-slate-700'
-          }`}
+          type="button"
+          onClick={() => onToggleBookmark(quote.id)}
+          aria-pressed={isBookmarked}
           aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark verse'}
-          title={isBookmarked ? 'Bookmarked' : 'Bookmark'}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 ${
+            isBookmarked
+              ? 'bg-sage-100 text-sage-700 dark:bg-sage-600/20 dark:text-sage-300'
+              : 'text-slate-500 hover:bg-sage-50 hover:text-sage-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sage-300'
+          }`}
         >
-          {isBookmarked ? <Bookmark className="w-4 h-4 fill-amber-500" /> : <Bookmark className="w-4 h-4" />}
+          <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+          {isBookmarked ? 'Saved' : 'Bookmark'}
         </button>
 
-        <div className="flex items-center gap-1 text-xs text-slate-400">
-          <span>Verse {currentIndex + 1}</span>
-          <ChevronRight className="w-3 h-3" />
-          <span>of {BIBLE_QUOTES.length}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+            {safeIndex + 1} / {BIBLE_QUOTES.length}
+          </span>
+          <button
+            type="button"
+            onClick={onNext}
+            aria-label="Next Bible verse"
+            className="inline-flex items-center gap-1 rounded-lg border border-sage-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:border-sage-300 hover:bg-sage-50 hover:text-sage-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Next
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
     </section>

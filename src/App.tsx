@@ -8,7 +8,12 @@ import { NotesEditor } from './components/notes/NotesEditor';
 import { NoteTabs } from './components/notes/NoteTabs';
 import { SettingsPage } from './components/settings/Settings';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
-import { RecentSessionsPanel, StudyStatsPanel } from './components/dashboard/DashboardOverview';
+import {
+  RecentNotesPanel,
+  RecentSessionsPanel,
+  StudyStatsPanel,
+} from './components/dashboard/DashboardOverview';
+import { BibleVerseCard } from './components/bible/BibleQuote';
 import type {
   PomodoroState,
   Note,
@@ -301,6 +306,40 @@ export default function App() {
     }));
   }, []);
 
+  const handleAdvanceVerse = useCallback(() => {
+    setData((prev: UserData) => ({
+      ...prev,
+      bible: {
+        ...prev.bible,
+        currentVerseIndex: (prev.bible.currentVerseIndex + 1) % BIBLE_QUOTES.length,
+      },
+    }));
+  }, []);
+
+  const handleToggleBookmark = useCallback((id: string) => {
+    setData((prev: UserData) => {
+      const exists = prev.bible.bookmarkedVerseIds.includes(id);
+      return {
+        ...prev,
+        bible: {
+          ...prev.bible,
+          bookmarkedVerseIds: exists
+            ? prev.bible.bookmarkedVerseIds.filter((v) => v !== id)
+            : [...prev.bible.bookmarkedVerseIds, id],
+        },
+      };
+    });
+  }, []);
+
+  const handleOpenNote = useCallback((id: string) => {
+    setActiveNoteId(id);
+    setActiveTab('notes');
+  }, []);
+
+  const handleOpenNotesLibrary = useCallback(() => {
+    setActiveTab('notes');
+  }, []);
+
   const handleAddStudySession = useCallback((session: StudySession) => {
     setData((prev: UserData) => ({
       ...prev,
@@ -430,6 +469,21 @@ export default function App() {
                 pomodoroRounds={data.pomodoro.roundCount}
                 sessionsCount={data.studyHistory.length}
                 notesCount={data.notes.length}
+              />
+
+              <Panel bare lgSpan={5}>
+                <BibleVerseCard
+                  currentIndex={data.bible.currentVerseIndex}
+                  bookmarkedIds={data.bible.bookmarkedVerseIds}
+                  onNext={handleAdvanceVerse}
+                  onToggleBookmark={handleToggleBookmark}
+                />
+              </Panel>
+
+              <RecentNotesPanel
+                notes={data.notes}
+                onOpenNote={handleOpenNote}
+                onViewAll={handleOpenNotesLibrary}
               />
             </>
           )}

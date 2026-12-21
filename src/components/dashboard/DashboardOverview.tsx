@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CalendarDays,
+  ChevronRight,
   Clock,
   FileText,
   History,
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Panel } from '@/components/layout/GridShell';
 import { formatHMS } from '@/lib/time';
-import type { StudySession } from '@/types';
+import type { Note, StudySession, SubjectTag } from '@/types';
 
 function formatSessionDate(date: string): string {
   const parsed = new Date(date);
@@ -146,6 +147,205 @@ export function StudyStatsPanel({
           );
         })}
       </div>
+    </Panel>
+  );
+}
+
+const NOTE_TAG_LABELS: Record<SubjectTag, string> = {
+  accounting: 'Accounting',
+  history: 'History',
+  reviewer: 'Reviewer',
+  math: 'Math',
+  science: 'Science',
+  english: 'English',
+  other: 'Other',
+};
+
+const NOTE_TAG_COLORS: Record<SubjectTag, string> = {
+  accounting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+  history: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+  reviewer: 'bg-sage-100 text-sage-700 dark:bg-sage-600/20 dark:text-sage-300',
+  math: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+  science: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+  english: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300',
+  other: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
+};
+
+function noteSnippet(content: string): string {
+  return content
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\*\*|\*|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
+}
+
+function formatNoteTime(date: string): string {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+interface NoteGroup {
+  key: string;
+  label: string;
+  notes: Note[];
+}
+
+function groupNotesByDate(notes: Note[], limit = 5): NoteGroup[] {
+  const sorted = [...notes]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, limit);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const groups: NoteGroup[] = [];
+
+  for (const note of sorted) {
+    const parsed = new Date(note.updatedAt);
+    const valid = !Number.isNaN(parsed.getTime());
+    const key = valid
+      ? `${parsed.getFullYear()}-${parsed.getMonth()}-${parsed.getDate()}`
+      : 'unknown';
+    let group = groups.find((g) => g.key === key);
+    if (!group) {
+      let label = 'Unknown date';
+      if (valid) {
+        const day = new Date(parsed);
+        day.setHours(0, 0, 0, 0);
+        const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+        if (diffDays === 0) label = 'Today';
+        else if (diffDays === 1) label = 'Yesterday';
+        else
+          label = day.toLocaleDateString(
+            undefined,
+            day.getFullYear() === today.getFullYear()
+              ? { weekday: 'short', month: 'short', day: 'numeric' }
+              : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
+          );
+      }
+      group = { key, label, notes: [] };
+      groups.push(group);
+    }
+    group.notes.push(note);
+  }
+
+  return groups;
+}
+
+interface RecentNotesPanelProps {
+  notes: Note[];
+  onOpenNote: (id: string) => void;
+  onViewAll: () => void;
+}
+
+export function RecentNotesPanel({ notes, onOpenNote, onViewAll }: RecentNotesPanelProps) {
+  const groups = groupNotesByDate(notes);
+
+  return (
+    <Panel lgSpan={7} className="flex flex-col">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="icon-tile">
+            <FileText className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Notes</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Your notes grouped by date
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="shrink-0 rounded-full border border-sage-200 px-3 py-1 text-[11px] font-semibold text-sage-700 transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:text-sage-300 dark:hover:bg-slate-800"
+        >
+          View all
+        </button>
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-sage-200 bg-sage-50/60 px-4 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm dark:bg-slate-700 dark:text-slate-400">
+            <FileText className="h-5 w-5" />
+          </span>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            No notes yet
+          </p>
+          <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+            Create your first note in the Notes Library and it will show up here by date.
+          </p>
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="btn-sage mt-4 h-9 px-4 text-xs"
+          >
+            Open Notes Library
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col gap-4">
+          {groups.map((group) => (
+            <div key={group.key} className="space-y-2">
+              <div className="flex items-center gap-2 px-0.5">
+                <CalendarDays className="h-3.5 w-3.5 text-sage-500 dark:text-sage-400" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {group.label}
+                </h3>
+                <span className="h-px flex-1 bg-sage-100 dark:bg-slate-700" />
+              </div>
+              <div className="flex flex-col gap-2">
+                {group.notes.map((note) => {
+                  const snippet = noteSnippet(note.content);
+                  const time = formatNoteTime(note.updatedAt);
+                  const tag = note.subjectTag;
+                  return (
+                    <button
+                      key={note.id}
+                      type="button"
+                      onClick={() => onOpenNote(note.id)}
+                      className="group flex w-full items-center gap-3 rounded-xl border border-sage-100 bg-sage-50/60 px-3.5 py-3 text-left transition-colors hover:border-sage-200 hover:bg-sage-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-sage-600 shadow-sm dark:bg-slate-700 dark:text-sage-300">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                          {note.title || 'Untitled note'}
+                        </span>
+                        {snippet ? (
+                          <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
+                            {snippet}
+                          </span>
+                        ) : (
+                          <span className="mt-0.5 block text-xs italic text-slate-400 dark:text-slate-500">
+                            Empty note
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                            NOTE_TAG_COLORS[tag] ?? NOTE_TAG_COLORS.other
+                          }`}
+                        >
+                          {NOTE_TAG_LABELS[tag] ?? tag}
+                        </span>
+                        {time && (
+                          <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                            {time}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-sage-500 dark:text-slate-600" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </Panel>
   );
 }
