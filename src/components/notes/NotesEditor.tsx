@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Plus, Download, Clock as ClockIcon } from 'lucide-react';
+import { Plus, Download, Clock as ClockIcon, FileText } from 'lucide-react';
 import type { Note, SubjectTag } from '@/types';
 import { FormattingToolbar } from './NoteEditorParts';
 
@@ -66,9 +66,8 @@ function applyFormat(content: string, format: string): string {
 interface NotesEditorProps {
   notes: Note[];
   activeNoteId: string | null;
-  setActiveNoteId: (id: string | null) => void;
   onNoteChange: (id: string, updates: Partial<Note>) => void;
-  onAddNote: () => void;
+  onAddNote: (title?: string, tag?: SubjectTag) => void;
   onDeleteNote: (id: string) => void;
   saveStatus: 'idle' | 'saving' | 'saved';
 }
@@ -76,7 +75,6 @@ interface NotesEditorProps {
 export function NotesEditor({
   notes,
   activeNoteId,
-  setActiveNoteId,
   onNoteChange,
   onAddNote,
   saveStatus,
@@ -104,19 +102,12 @@ export function NotesEditor({
   }, [activeNote, onNoteChange]);
 
   const handleCreateNote = useCallback(() => {
-    if (!newNoteTitle.trim()) return;
-    const newNote: Note = {
-      id: crypto.randomUUID(),
-      title: newNoteTitle.trim(),
-      content: '',
-      subjectTag: newNoteTag,
-      updatedAt: new Date().toISOString(),
-    };
-    onAddNote();
-    setActiveNoteId(newNote.id);
+    const title = newNoteTitle.trim();
+    if (!title) return;
+    onAddNote(title, newNoteTag);
     setNewNoteTitle('');
     setShowNewNote(false);
-  }, [newNoteTitle, newNoteTag, onAddNote, setActiveNoteId]);
+  }, [newNoteTitle, newNoteTag, onAddNote]);
 
   const handleContentChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -145,96 +136,127 @@ export function NotesEditor({
     document.body.removeChild(a);
   }, [activeNote]);
 
-  if (!activeNote) {
-    return (
-      <section className="card flex flex-col h-full">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Notes</h2>
+  const newNoteForm = showNewNote ? (
+    <div className="mb-4 rounded-xl border border-sage-200 bg-sage-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          value={newNoteTitle}
+          onChange={(e) => setNewNoteTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleCreateNote();
+            if (e.key === 'Escape') setShowNewNote(false);
+          }}
+          placeholder="Note title"
+          className="input min-w-0 flex-1"
+        />
+        <select
+          value={newNoteTag}
+          onChange={(e) => setNewNoteTag(e.target.value as SubjectTag)}
+          aria-label="Subject tag"
+          className="input sm:w-36"
+        >
+          {SUBJECT_TAGS.map((tag) => (
+            <option key={tag} value={tag}>
+              {SUBJECT_LABELS[tag]}
+            </option>
+          ))}
+        </select>
+        <div className="flex gap-2">
           <button
-            onClick={() => setShowNewNote(true)}
-            className="btn-outline px-3"
+            type="button"
+            onClick={handleCreateNote}
+            disabled={!newNoteTitle.trim()}
+            className="btn-sage flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4 mr-2" /> New Note
+            Create
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowNewNote(false)}
+            className="btn-outline flex-1 sm:flex-none"
+          >
+            Cancel
           </button>
         </div>
-        <div className="flex-1 flex items-center justify-center p-8">
-          <div className="text-center">
-            <ClockIcon className="w-8 h-8 text-slate-400 mx-auto mb-3" />
-            <h3 className="text-sm font-medium text-slate-900 dark:text-slate-200 mb-1">No note selected</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-              Create or select a note to start writing. Your notes auto-save and won't erase on exit.
-            </p>
+      </div>
+    </div>
+  ) : null;
+
+  if (!activeNote) {
+    return (
+      <section className="card flex h-full min-h-[420px] flex-col">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="icon-tile">
+              <FileText className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Notes</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Write, format, and export your study notes
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowNewNote(true)}
+            className="btn-sage h-10 shrink-0"
+          >
+            <Plus className="mr-2 h-4 w-4" /> New Note
+          </button>
+        </div>
+
+        {newNoteForm}
+
+        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-sage-200 bg-sage-50/60 px-4 py-12 text-center dark:border-slate-700 dark:bg-slate-800/40">
+          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm dark:bg-slate-700 dark:text-slate-400">
+            <ClockIcon className="h-5 w-5" />
+          </span>
+          <h3 className="text-sm font-medium text-slate-900 dark:text-slate-200">No note selected</h3>
+          <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+            Create or select a note to start writing. Your notes auto-save and won't erase on exit.
+          </p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="card flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{activeNote.title}</h2>
+    <section className="card flex h-full min-h-[420px] flex-col">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">
+            {activeNote.title}
+          </h2>
           <span
-            className={`px-2 py-0.5 rounded text-xs font-medium ${SUBJECT_COLORS[activeNote.subjectTag]}`}
+            className={`shrink-0 rounded px-2 py-0.5 text-xs font-medium ${SUBJECT_COLORS[activeNote.subjectTag]}`}
           >
             {SUBJECT_LABELS[activeNote.subjectTag]}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           <button
+            type="button"
             onClick={exportNote}
-            className="p-2 rounded-md text-slate-500 hover:text-sage-600 hover:bg-sage-50 transition-colors dark:text-slate-400 dark:hover:text-sage-400 dark:hover:bg-slate-700"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-sage-50 hover:text-sage-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-sage-300"
             aria-label="Export note"
+            title="Export note"
           >
-            <Download className="w-4 h-4" />
+            <Download className="h-4 w-4" />
           </button>
           <button
+            type="button"
             onClick={() => setShowNewNote(true)}
-            className="p-2 rounded-md text-slate-500 hover:text-slate-700 hover:bg-sage-50 transition-colors dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-sage-50 hover:text-sage-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-sage-300"
             aria-label="New note"
+            title="New note"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {showNewNote && (
-        <div className="p-4 border-b border-sage-200 dark:border-slate-700 bg-sage-50 dark:bg-slate-800/50">
-          <div className="flex gap-2">
-            <input
-              value={newNoteTitle}
-              onChange={(e) => setNewNoteTitle(e.target.value)}
-              placeholder="Note title"
-              className="flex-1 input"
-            />
-            <select
-              value={newNoteTag}
-              onChange={(e) => setNewNoteTag(e.target.value as SubjectTag)}
-              className="input w-auto max-w-[140px]"
-            >
-              {SUBJECT_TAGS.map((tag) => (
-                <option key={tag} value={tag}>
-                  {SUBJECT_LABELS[tag]}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={handleCreateNote}
-              disabled={!newNoteTitle.trim()}
-              className="btn-sage px-3"
-            >
-              Create
-            </button>
-            <button
-              onClick={() => setShowNewNote(false)}
-              className="px-3 py-2 rounded-md text-slate-500 hover:bg-sage-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
+      {newNoteForm}
 
       <FormattingToolbar
         onFormat={handleFormat}
@@ -242,38 +264,39 @@ export function NotesEditor({
         activeFormats={activeFormatsRef.current}
       />
 
-      <div className="flex-1 relative">
+      <div className="relative flex-1">
         <textarea
           ref={contentRef}
           value={activeNote.content}
           onChange={handleContentChange}
-          className="w-full h-full p-4 text-slate-900 dark:text-slate-100 bg-transparent border-none resize-none focus:outline-none font-sans leading-relaxed"
+          className="h-full min-h-[280px] w-full resize-none border-none bg-transparent p-4 font-sans leading-relaxed text-slate-900 focus:outline-none dark:text-slate-100"
           placeholder="Start writing your notes..."
           spellCheck={false}
         />
       </div>
 
-      <div className="px-4 py-3 border-t border-sage-200 dark:border-slate-700 bg-sage-50 dark:bg-slate-800/50 flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between gap-2 rounded-b-lg border-t border-sage-200 bg-sage-50 px-4 py-3 text-xs dark:border-slate-700 dark:bg-slate-800/50">
         <span
-          className={`font-medium flex items-center gap-1 ${
-            saveStatus === 'saving' ? 'text-amber-600 dark:text-amber-400 animate-pulse' : 'text-sage-600 dark:text-sage-400'
+          className={`flex items-center gap-1 font-medium ${
+            saveStatus === 'saving'
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-sage-600 dark:text-sage-400'
           }`}
         >
           {saveStatus === 'saving' ? (
             <>
-              <span className="w-3 h-3 rounded-full border-2 border-current border-transparent border-current-amber-600 animate-spin" /> Saving...
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />{' '}
+              Saving...
             </>
           ) : saveStatus === 'saved' ? (
             <>
-              <ClockIcon className="w-3 h-3" /> Auto-Saved
+              <ClockIcon className="h-3 w-3" /> Auto-Saved
             </>
           ) : (
             'Ready'
           )}
         </span>
-        <span className="text-slate-400">
-          Won't erase on exit
-        </span>
+        <span className="text-slate-400 dark:text-slate-500">Won't erase on exit</span>
       </div>
     </section>
   );

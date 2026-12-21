@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { BarChart3, FileText, Plus } from 'lucide-react';
 import { Navbar } from './components/layout/Navbar';
 import { GridShell, Panel } from './components/layout/GridShell';
 import { PomodoroTimer } from './components/timer/PomodoroTimer';
@@ -6,12 +7,15 @@ import { StudyTimer } from './components/timer/StudyTimer';
 import { NotesEditor } from './components/notes/NotesEditor';
 import { NoteTabs } from './components/notes/NoteTabs';
 import { SettingsPage } from './components/settings/Settings';
+import { DashboardHeader } from './components/dashboard/DashboardHeader';
+import { RecentSessionsPanel, StudyStatsPanel } from './components/dashboard/DashboardOverview';
 import type {
   PomodoroState,
   Note,
   Settings,
   BibleQuoteState,
   StudySession,
+  SubjectTag,
   UserData,
   TimerMode,
 } from '@/types';
@@ -103,6 +107,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [focusMode, setFocusMode] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -265,17 +270,16 @@ export default function App() {
     []
   );
 
-  const handleAddNote = useCallback(() => {
-    setData((prev: UserData) => {
-      const note: Note = {
-        id: crypto.randomUUID(),
-        title: 'New Note',
-        content: '',
-        subjectTag: 'reviewer',
-        updatedAt: new Date().toISOString(),
-      };
-      return { ...prev, notes: [...prev.notes, note] };
-    });
+  const handleAddNote = useCallback((title?: string, tag?: SubjectTag) => {
+    const note: Note = {
+      id: crypto.randomUUID(),
+      title: title?.trim() || 'New Note',
+      content: '',
+      subjectTag: tag ?? 'reviewer',
+      updatedAt: new Date().toISOString(),
+    };
+    setData((prev: UserData) => ({ ...prev, notes: [...prev.notes, note] }));
+    setActiveNoteId(note.id);
   }, []);
 
   const handleDeleteNote = useCallback((id: string) => {
@@ -326,7 +330,21 @@ export default function App() {
     } catch {}
   }, []);
 
-  const activeNoteId = data.notes.length > 0 ? data.notes[0].id : null;
+  const resolvedNoteId = data.notes.some((n) => n.id === activeNoteId)
+    ? activeNoteId
+    : (data.notes[0]?.id ?? null);
+
+  const weeklyDays = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - i));
+    const session = data.studyHistory.find(
+      (s: StudySession) => new Date(s.date).toDateString() === date.toDateString()
+    );
+    const hours = session ? session.totalSeconds / 3600 : 0;
+    return { date, hours, isToday: i === 6 };
+  });
+  const weeklyMaxHours = Math.max(...weeklyDays.map((d) => d.hours), 0);
+  const weeklyTotalHours = weeklyDays.reduce((sum, d) => sum + d.hours, 0);
 
   return (
     <div className="min-h-svh bg-cream-50 dark:bg-slate-900 transition-colors duration-300">
@@ -350,34 +368,33 @@ export default function App() {
       />
 
       {focusMode ? (
-        <div className="max-w-2xl mx-auto px-4 py-8">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
+        <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+          <div className="mb-8 text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-sage-200 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sage-700 dark:border-slate-700 dark:bg-slate-800 dark:text-sage-300">
+              Distraction-free
+            </span>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Focus Mode
             </h1>
-            <p className="text-slate-500 dark:text-slate-400">
-              Distraction-free studying
+            <p className="mt-1 text-slate-500 dark:text-slate-400">
+              One timer, zero distractions. Everything else waits.
             </p>
           </div>
-          <Panel lgSpan={12}>
-            <PomodoroTimer
-              state={data.pomodoro}
-              startTimer={handlePomodoroStart}
-              pauseTimer={handlePomodoroPause}
-              resetTimer={handlePomodoroReset}
-              onSessionComplete={handlePomodoroComplete}
-            />
-          </Panel>
+          <PomodoroTimer
+            state={data.pomodoro}
+            startTimer={handlePomodoroStart}
+            pauseTimer={handlePomodoroPause}
+            resetTimer={handlePomodoroReset}
+            onSessionComplete={handlePomodoroComplete}
+          />
         </div>
       ) : (
         <GridShell>
           {activeTab === 'dashboard' && (
             <>
-              <Panel lgSpan={4}>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-sage-600" />
-                  Study Timer
-                </h2>
+              <DashboardHeader />
+
+              <Panel bare lgSpan={6}>
                 <StudyTimer
                   todaySeconds={data.todayStudySeconds}
                   setTodaySeconds={(v) =>
@@ -391,7 +408,7 @@ export default function App() {
                 />
               </Panel>
 
-              <Panel lgSpan={8} span={12}>
+              <Panel bare lgSpan={6}>
                 <PomodoroTimer
                   state={data.pomodoro}
                   startTimer={handlePomodoroStart}
@@ -400,82 +417,132 @@ export default function App() {
                   onSessionComplete={handlePomodoroComplete}
                 />
               </Panel>
+
+              <RecentSessionsPanel sessions={data.studyHistory} />
+
+              <StudyStatsPanel
+                todaySeconds={data.todayStudySeconds}
+                pomodoroRounds={data.pomodoro.roundCount}
+                sessionsCount={data.studyHistory.length}
+                notesCount={data.notes.length}
+              />
             </>
           )}
 
           {activeTab === 'notes' && (
-            <Panel lgSpan={12}>
-              <div className="flex flex-col lg:flex-row gap-6 h-full">
-                <Panel lgSpan={3} className="flex flex-col h-full">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                      Notes Library
-                    </h2>
-                    <button
-                      onClick={handleAddNote}
-                      className="btn-outline px-3 py-1.5 text-xs"
-                    >
-                      +
-                    </button>
+            <>
+              <Panel lgSpan={4} className="flex flex-col">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="icon-tile">
+                      <FileText className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                        Notes Library
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
+                      </p>
+                    </div>
                   </div>
-                  <NoteTabs
-                    notes={data.notes}
-                    activeNoteId={activeNoteId}
-                    onSelect={() => {}}
-                    onDelete={handleDeleteNote}
-                    onRename={handleRenameNote}
-                  />
-                </Panel>
-                <Panel lgSpan={9} className="flex-1 flex flex-col h-full">
-                  <NotesEditor
-                    notes={data.notes}
-                    activeNoteId={activeNoteId}
-                    setActiveNoteId={() => {}}
-                    onNoteChange={handleNoteChange}
-                    onAddNote={handleAddNote}
-                    onDeleteNote={handleDeleteNote}
-                    saveStatus={saveStatus}
-                  />
-                </Panel>
-              </div>
-            </Panel>
+                  <button
+                    type="button"
+                    onClick={() => handleAddNote()}
+                    className="btn-sage h-9 px-3 text-xs"
+                    aria-label="Add note"
+                  >
+                    <Plus className="h-4 w-4" />
+                    New
+                  </button>
+                </div>
+                <NoteTabs
+                  notes={data.notes}
+                  activeNoteId={resolvedNoteId}
+                  onSelect={setActiveNoteId}
+                  onDelete={handleDeleteNote}
+                  onRename={handleRenameNote}
+                />
+              </Panel>
+
+              <Panel bare lgSpan={8}>
+                <NotesEditor
+                  notes={data.notes}
+                  activeNoteId={resolvedNoteId}
+                  onNoteChange={handleNoteChange}
+                  onAddNote={handleAddNote}
+                  onDeleteNote={handleDeleteNote}
+                  saveStatus={saveStatus}
+                />
+              </Panel>
+            </>
           )}
 
           {activeTab === 'analytics' && (
             <Panel lgSpan={12}>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-6">
-                Weekly Recap
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-7 gap-4 h-48 items-end">
-                {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-                  const date = new Date();
-                  date.setDate(date.getDate() - (6 - i));
-                  const session = data.studyHistory.find(
-                    (s: StudySession) =>
-                      new Date(s.date).toDateString() === date.toDateString()
-                  );
-                  const hours = session ? session.totalSeconds / 3600 : 0;
-                  const height = Math.min((hours / 5) * 100, 100);
-                  return (
-                    <div key={i} className="flex flex-col items-center gap-2">
-                      <div
-                        className="w-full bg-sage-200 dark:bg-slate-700 rounded-t-lg relative overflow-hidden"
-                        style={{ height: `${height}%` }}
-                      >
-                        <div
-                          className="absolute bottom-0 left-0 w-full bg-sage-600 dark:bg-sage-500"
-                          style={{ height: '100%' }}
-                        />
+              <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="icon-tile">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Weekly Recap
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Study hours over the last 7 days
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-sage-200 bg-sage-50/60 px-4 py-2 dark:border-slate-700 dark:bg-slate-800/50">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    7-day total
+                  </p>
+                  <p className="font-mono text-lg font-bold tabular-nums text-sage-700 dark:text-sage-300">
+                    {weeklyTotalHours.toFixed(1)}h
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-sage-100 bg-sage-50/40 px-3 py-5 sm:px-6 dark:border-slate-700 dark:bg-slate-800/40">
+                <div className="flex items-end justify-between gap-2 sm:gap-4">
+                  {weeklyDays.map((day, i) => {
+                    const scale = Math.max(weeklyMaxHours, 1);
+                    const heightPct =
+                      day.hours > 0 ? Math.max((day.hours / scale) * 100, 8) : 3;
+                    return (
+                      <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+                        <span className="text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                          {day.hours > 0 ? `${day.hours.toFixed(1)}h` : '0h'}
+                        </span>
+                        <div className="flex h-36 w-full max-w-10 items-end">
+                          <div
+                            className={`w-full rounded-t-md ${
+                              day.hours > 0
+                                ? 'bg-sage-600 dark:bg-sage-500'
+                                : 'bg-sage-200 dark:bg-slate-700'
+                            } ${
+                              day.isToday
+                                ? 'ring-2 ring-sage-300 ring-offset-1 dark:ring-sage-600 dark:ring-offset-slate-800'
+                                : ''
+                            }`}
+                            style={{ height: `${heightPct}%` }}
+                            title={`${day.date.toLocaleDateString()}: ${day.hours.toFixed(1)}h`}
+                          />
+                        </div>
+                        <span
+                          className={`text-[11px] font-medium uppercase ${
+                            day.isToday
+                              ? 'text-sage-700 dark:text-sage-300'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {day.date.toLocaleDateString(undefined, { weekday: 'short' })}
+                        </span>
                       </div>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {hours.toFixed(1)}h
-                      </span>
-                      <span className="text-[10px] text-slate-400 uppercase">
-                        {date.toLocaleDateString(undefined, { weekday: 'narrow' })}
-                      </span>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
               <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
                 Study hours over the last 7 days based on logged sessions.
@@ -484,7 +551,7 @@ export default function App() {
           )}
 
           {activeTab === 'settings' && (
-            <Panel lgSpan={12}>
+            <Panel bare lgSpan={12}>
               <SettingsPage
                 settings={data.settings}
                 onSettingsChange={handleSettingsChange}

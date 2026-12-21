@@ -19,7 +19,7 @@ export function NoteTabs({
   if (notes.length === 0) return null;
 
   return (
-    <div className="flex gap-1 overflow-x-auto pb-2 no-scrollbar custom-scrollbar">
+    <div className="flex flex-col gap-2">
       {notes.map((note) => (
         <NoteTab
           key={note.id}

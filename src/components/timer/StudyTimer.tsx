@@ -1,20 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  Play,
-  Pause,
-  Timer,
-  Clock,
-  AlertTriangle,
-  History,
-} from 'lucide-react';
+import { Play, Pause, Timer, RotateCcw, AlertTriangle } from 'lucide-react';
+import { formatHMS } from '@/lib/time';
 import type { StudySession } from '@/types';
-
-function formatHMS(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-}
 
 interface StudyTimerProps {
   todaySeconds: number;
@@ -86,6 +73,15 @@ export function StudyTimer({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
+  useEffect(() => {
+    if (!showConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowConfirm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showConfirm]);
+
   const start = useCallback(() => {
     startTimeRef.current = Date.now();
     setIsRunning(true);
@@ -118,67 +114,113 @@ export function StudyTimer({
     if (intervalRef.current) clearInterval(intervalRef.current);
   }, [onAddSession, setStudyHistory, setTodaySeconds]);
 
+  const statusLabel = isRunning
+    ? 'Timer is running'
+    : todaySeconds > 0
+      ? 'Paused — resume when ready'
+      : 'Ready when you are';
+
   return (
-    <section className="card flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Timer className="w-5 h-5 text-sage-600" />
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Study Timer</h2>
+    <section className="card flex h-full min-h-[360px] flex-col">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="icon-tile">
+            <Timer className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Study Timer</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Track your focused study time today
+            </p>
+          </div>
         </div>
-        <span className="text-xs font-medium px-2 py-1 rounded-full bg-sage-100 text-sage-700 dark:bg-slate-700 dark:text-sage-200">
+        <span className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300">
           Today
         </span>
       </div>
 
-      <div className="flex-1 flex items-center justify-center mb-6">
-        <div className="timer-display text-5xl font-bold text-slate-900 dark:text-white tracking-tighter">
-          {formatHMS(todaySecondsRef.current)}
+      <div className="flex flex-1 flex-col items-center justify-center py-8">
+        <div className="timer-display text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
+          {formatHMS(todaySeconds)}
         </div>
+        <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              isRunning ? 'bg-sage-500' : 'bg-sage-300 dark:bg-slate-600'
+            }`}
+          />
+          {statusLabel}
+        </p>
       </div>
 
-      <div className="flex items-center justify-center gap-3 mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
         {isRunning ? (
           <button
+            type="button"
             onClick={pause}
-            className="btn-sage"
+            className="btn-sage h-11 px-5 sm:min-w-[150px]"
           >
-            <Pause className="w-4 h-4 mr-2" /> Pause
+            <Pause className="mr-2 h-4 w-4" /> Pause
           </button>
         ) : (
           <button
+            type="button"
             onClick={start}
-            className="btn-sage"
+            className="btn-sage h-11 px-5 sm:min-w-[150px]"
           >
-            <Play className="w-4 h-4 mr-2" />
-            {todaySecondsRef.current > 0 ? 'Resume' : 'Start'}
+            <Play className="mr-2 h-4 w-4" />
+            {todaySeconds > 0 ? 'Resume' : 'Start'}
           </button>
         )}
         <button
+          type="button"
           onClick={() => setShowConfirm(true)}
-          className="px-3 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-900 hover:bg-sage-50 transition-colors dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700"
+          disabled={todaySeconds <= 0}
+          className="btn-outline h-11 px-5 sm:min-w-[150px]"
         >
-          <Clock className="w-4 h-4 mr-2" /> Reset Day
+          <RotateCcw className="mr-2 h-4 w-4" /> Reset Day
         </button>
       </div>
 
+      <p className="mt-4 text-center text-xs text-slate-400 dark:text-slate-500">
+        Resetting archives today's time to recent sessions.
+      </p>
+
       {showConfirm && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center">
-          <div className="card p-6 text-center max-w-xs w-full mx-4">
-            <AlertTriangle className="w-6 h-6 text-amber-500 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Reset today's time?</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-day-title"
+        >
+          <div className="card w-full max-w-sm shadow-card-hover">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-500 dark:bg-amber-900/20 dark:text-amber-400">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <h3
+              id="reset-day-title"
+              className="mb-1.5 text-center text-lg font-bold text-slate-900 dark:text-white"
+            >
+              Reset today's time?
+            </h3>
+            <p className="mb-5 text-center text-sm text-slate-500 dark:text-slate-400">
               This will archive today's session to history and reset the counter to 00:00:00.
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="flex gap-2.5">
               <button
+                type="button"
                 onClick={() => setShowConfirm(false)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-sage-50"
+                className="btn-outline h-10 flex-1"
               >
                 Cancel
               </button>
               <button
-                onClick={resetDay}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700"
+                type="button"
+                onClick={() => {
+                  resetDay();
+                  setShowConfirm(false);
+                }}
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
               >
                 Confirm Reset
               </button>
@@ -186,29 +228,6 @@ export function StudyTimer({
           </div>
         </div>
       )}
-
-      <div className="mt-auto pt-4 border-t border-sage-200 dark:border-slate-700">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-slate-500" />
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Recent Sessions</span>
-          </div>
-          <span className="text-xs font-medium text-slate-400">{studyHistoryRef.current.length} logged</span>
-        </div>
-        <div className="space-y-2 max-h-32 overflow-y-auto">
-          {studyHistoryRef.current.slice().reverse().map((session, i) => (
-            <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg bg-sage-50 dark:bg-slate-800/50 text-sm border border-sage-100 dark:border-slate-700">
-              <span className="text-slate-600 dark:text-slate-400">{new Date(session.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-              <span className="font-mono text-xs font-bold text-sage-700 dark:text-sage-400">{formatHMS(session.totalSeconds)}</span>
-            </div>
-          ))}
-          {studyHistoryRef.current.length === 0 && (
-            <div className="px-3 py-4 text-center text-xs text-slate-400">
-              No sessions yet. Start studying!
-            </div>
-          )}
-        </div>
-      </div>
     </section>
   );
 }
