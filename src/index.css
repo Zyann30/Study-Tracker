@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -11,6 +12,8 @@
   --color-sage-50: #f0f4f0;
   --color-sage-100: #e3eae3;
   --color-sage-200: #ced5ce;
+  --color-sage-300: #b8c4ba;
+  --color-sage-400: #a2b3a6;
   --color-sage-500: #8ca393;
   --color-sage-600: #6b8a78;
   --color-sage-700: #4d6d5c;
