@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { BookOpen, Bookmark, ChevronRight } from 'lucide-react';
 import { BIBLE_QUOTES } from '@/lib/quotes';
 
-const VERSE_ROTATE_MS = 20_000;
+const VERSE_ROTATE_MS = 3 * 60 * 1000;
 
 interface BibleVerseCardProps {
   currentIndex: number;
@@ -41,12 +41,20 @@ export function BibleVerseCard({
             </p>
           </div>
         </div>
-        <span
-          className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300"
-          title="Verse changes automatically every 20 seconds"
-        >
-          Auto · 20s
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span
+            className="rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300"
+            title="Verse changes automatically every 3 minutes"
+          >
+            Auto · 3m
+          </span>
+          <div
+            className="h-0.5 w-28 overflow-hidden rounded-full bg-sage-100 sm:w-40 dark:bg-slate-700"
+            aria-hidden="true"
+          >
+            <div key={quote.id} className="verse-progress h-full rounded-full bg-sage-500" />
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -62,13 +70,6 @@ export function BibleVerseCard({
         <span className="mt-1 text-xs text-slate-400 dark:text-slate-500">
           {quote.translation}
         </span>
-      </div>
-
-      <div
-        className="h-1 w-full overflow-hidden rounded-full bg-sage-100 dark:bg-slate-700"
-        aria-hidden="true"
-      >
-        <div key={quote.id} className="verse-progress h-full rounded-full bg-sage-500" />
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3">

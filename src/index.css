@@ -173,7 +173,7 @@
 
   .verse-progress {
     transform-origin: left;
-    animation: verse-progress 20s linear forwards;
+    animation: verse-progress 180s linear forwards;
   }
 
   .verse-enter {
