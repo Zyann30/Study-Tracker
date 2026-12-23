@@ -571,22 +571,8 @@ export default function App() {
   return (
     <div className="min-h-svh bg-cream-50 dark:bg-slate-900 transition-colors duration-300">
       <Navbar
-        theme={data.settings.theme}
-        toggleTheme={() =>
-          handleSettingsChange({
-            theme: data.settings.theme === 'light' ? 'dark' : 'light',
-          })
-        }
         activeTab={activeTab}
         setActiveTab={(tab: string) => setActiveTab(tab as AppTab)}
-        toggleSound={() =>
-          handleSettingsChange({
-            soundVolume: data.settings.soundVolume === 0 ? 0.7 : 0,
-          })
-        }
-        soundMuted={data.settings.soundVolume === 0}
-        toggleFocusMode={() => setFocusMode((prev) => !prev)}
-        focusMode={focusMode}
       />
 
       {focusMode ? (

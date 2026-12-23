@@ -5,17 +5,10 @@ import {
   ListChecks,
   BarChart3,
 } from 'lucide-react';
-import type { Theme } from '@/types';
 
 interface NavbarProps {
-  theme: Theme;
-  toggleTheme: () => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  toggleSound: () => void;
-  soundMuted: boolean;
-  toggleFocusMode: () => void;
-  focusMode: boolean;
 }
 
 const TABS = [
@@ -26,14 +19,8 @@ const TABS = [
 ];
 
 export function Navbar({
-  _theme,
-  _toggleTheme,
   activeTab,
   setActiveTab,
-  _toggleSound,
-  _soundMuted,
-  _toggleFocusMode,
-  _focusMode,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
