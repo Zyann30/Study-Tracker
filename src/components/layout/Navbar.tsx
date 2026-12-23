@@ -4,6 +4,7 @@ import {
   Moon,
   LayoutDashboard,
   FileText,
+  ListChecks,
   BarChart3,
   Settings,
   Volume2,
@@ -29,6 +30,7 @@ interface NavbarProps {
 const TABS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'notes', label: 'Notes Library', icon: FileText },
+  { key: 'checklist', label: 'Checklist', icon: ListChecks },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
   { key: 'settings', label: 'Settings', icon: Settings },
 ];

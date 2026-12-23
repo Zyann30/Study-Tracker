@@ -1,46 +1,20 @@
 import { useState, useCallback } from 'react';
-import { Trash2, Edit2, Check } from 'lucide-react';
-import type { TaskItem, SubjectTag } from '@/types';
-
-const SUBJECT_LABELS: Record<SubjectTag, string> = {
-  accounting: 'Accounting',
-  history: 'History',
-  reviewer: 'Reviewer',
-  math: 'Math',
-  science: 'Science',
-  english: 'English',
-  other: 'Other',
-};
-
-const SUBJECT_COLORS: Record<SubjectTag, string> = {
-  accounting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  history: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-  reviewer: 'bg-sage-100 text-sage-700 dark:bg-slate-700 dark:text-sage-300',
-  math: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-  science: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-  english: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300',
-  other: 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300',
-};
-
-function getSubjectLabel(tag: SubjectTag | null): string {
-  return tag ? SUBJECT_LABELS[tag] : 'General';
-}
-
-function getSubjectColor(tag: SubjectTag | null): string {
-  return tag ? SUBJECT_COLORS[tag] : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400';
-}
+import type { ElementType } from 'react';
+import { Plus, Trash2, Pencil, Check } from 'lucide-react';
+import type { SubjectTag, TaskItem, TaskType } from '@/types';
+import { SUBJECT_COLORS, SUBJECT_LABELS } from '@/lib/subjects';
 
 interface TodoListProps {
   tasks: TaskItem[];
   onToggle: (id: string) => void;
-  onAdd: (text: string, type: 'todo' | 'checklist', tag: SubjectTag | null) => void;
+  onAdd: (text: string, type: TaskType, tag: SubjectTag | null) => void;
   onDelete: (id: string) => void;
   onEdit: (id: string, text: string) => void;
   onClearCompleted: () => void;
-  type: 'todo' | 'checklist';
+  type: TaskType;
   title: string;
   emptyMessage: string;
-  icon: React.ElementType;
+  icon: ElementType;
 }
 
 export function TodoList({
@@ -61,23 +35,20 @@ export function TodoList({
 
   const filteredTasks = tasks.filter((t) => t.type === type);
   const completedCount = filteredTasks.filter((t) => t.completed).length;
-  const progress = filteredTasks.length === 0 ? 0 : Math.round((completedCount / filteredTasks.length) * 100);
+  const progress =
+    filteredTasks.length === 0 ? 0 : Math.round((completedCount / filteredTasks.length) * 100);
+  const itemLabel = type === 'todo' ? 'task' : 'checklist item';
 
   const handleAdd = useCallback(() => {
-    if (!newTask.trim()) return;
-    onAdd(newTask.trim(), type, null);
+    const text = newTask.trim();
+    if (!text) return;
+    onAdd(text, type, null);
     setNewTask('');
   }, [newTask, onAdd, type]);
 
-  const handleToggle = useCallback(
-    (id: string) => onToggle(id),
-    [onToggle]
-  );
+  const handleToggle = useCallback((id: string) => onToggle(id), [onToggle]);
 
-  const handleDelete = useCallback(
-    (id: string) => onDelete(id),
-    [onDelete]
-  );
+  const handleDelete = useCallback((id: string) => onDelete(id), [onDelete]);
 
   const startEdit = useCallback((id: string, text: string) => {
     setEditingId(id);
@@ -85,8 +56,9 @@ export function TodoList({
   }, []);
 
   const saveEdit = useCallback(() => {
-    if (editingId && editText.trim()) {
-      onEdit(editingId, editText.trim());
+    if (editingId) {
+      const text = editText.trim();
+      if (text) onEdit(editingId, text);
     }
     setEditingId(null);
   }, [editingId, editText, onEdit]);
@@ -94,118 +66,174 @@ export function TodoList({
   const handleClear = useCallback(() => onClearCompleted(), [onClearCompleted]);
 
   return (
-    <section className="card flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Icon className="w-5 h-5 text-sage-600" />
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
+    <section className="card flex h-full flex-col">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="icon-tile">
+            <Icon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {filteredTasks.length === 0
+                ? `No ${itemLabel}s yet`
+                : `${completedCount} of ${filteredTasks.length} completed`}
+            </p>
+          </div>
         </div>
-        <span className="text-xs font-bold px-2 py-1 rounded bg-sage-100 text-sage-700 dark:bg-slate-700 dark:text-sage-300">
-          {progress}% Complete
+        <span className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-sage-700 dark:bg-sage-600/20 dark:text-sage-300">
+          {progress}% done
         </span>
       </div>
 
-      <div className="w-full bg-sage-50 dark:bg-slate-800/50 rounded-lg border border-sage-200 dark:border-slate-700">
-        <div className="flex px-3 py-2 border-b border-sage-200 dark:border-slate-700">
-          <input
-            value={newTask}
-            onChange={(e) => setNewTask(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
-            placeholder={`+ Add new ${type === 'todo' ? 'task' : 'checklist item'} (Enter)`}
-            className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-0"
-          />
-          <button
-            onClick={handleAdd}
-            disabled={!newTask.trim()}
-            className="px-3 py-1.5 text-xs font-medium text-sage-700 bg-white border border-sage-200 rounded hover:bg-sage-100 disabled:opacity-50 dark:bg-slate-700 dark:text-white dark:border-slate-600 transition-colors"
-          >
-            Add
-          </button>
-        </div>
+      <div
+        className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-sage-100 dark:bg-slate-700/70"
+        aria-hidden="true"
+      >
+        <div
+          className="h-full rounded-full bg-sage-500 transition-[width] duration-300 dark:bg-sage-400"
+          style={{ width: `${progress}%` }}
+        />
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {filteredTasks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-12 h-12 rounded-full bg-sage-100 dark:bg-slate-700 flex items-center justify-center text-sage-500 dark:text-sage-400 mb-3">
-              <Icon className="w-6 h-6" />
-            </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{emptyMessage}</p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-sage-100 dark:divide-slate-700/50">
-            {filteredTasks.map((task) => (
-              <li key={task.id} className="flex items-center gap-3 px-4 py-3 group">
-                <button
-                  onClick={() => handleToggle(task.id)}
-                  className={`w-5 h-5 rounded-full border-2 transition-all ${
-                    task.completed
-                      ? 'bg-sage-600 border-sage-600'
-                      : 'border-sage-200 bg-white hover:border-sage-400 dark:border-slate-600 dark:bg-slate-800'
-                  } flex-shrink-0`}
-                >
-                  {task.completed && <Check className="w-3 h-3 text-white" />}
-                </button>
-
-                {editingId === task.id ? (
-                  <input
-                    value={editText}
-                    onChange={(e) => setEditText(e.target.value)}
-                    onBlur={saveEdit}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') saveEdit();
-                      if (e.key === 'Escape') {
-                        setEditText(task.text);
-                        setEditingId(null);
-                      }
-                    }}
-                    autoFocus
-                    className="flex-1 text-sm text-slate-900 dark:text-white bg-transparent border-none focus:ring-0"
-                  />
-                ) : (
-                  <span
-                    onDoubleClick={() => startEdit(task.id, task.text)}
-                    className={`flex-1 text-sm truncate cursor-pointer select-text ${
-                      task.completed ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    {task.text}
-                  </span>
-                )}
-
-                {task.tag && (
-                  <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${getSubjectColor(task.tag)}`}>
-                    {getSubjectLabel(task.tag)}
-                  </span>
-                )}
-
-                <button
-                  onClick={(e) => { e.stopPropagation(); startEdit(task.id, task.text); }}
-                  className="p-1 text-slate-400 hover:text-sage-600 group-hover:opacity-100 opacity-0 transition-all"
-                  aria-label="Edit"
-                  title="Edit"
-                >
-                  <Edit2 className="w-3 h-3" />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleDelete(task.id); }}
-                  className="p-1 text-slate-400 hover:text-red-600 transition-colors"
-                  aria-label="Delete"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {filteredTasks.length > 0 && completedCount > 0 && (
+      <div className="mb-4 flex items-center gap-2 rounded-xl border border-sage-200 bg-sage-50/70 p-2 transition-colors focus-within:border-sage-400 focus-within:ring-2 focus-within:ring-sage-500/20 dark:border-slate-700 dark:bg-slate-800/50 dark:focus-within:border-sage-500">
+        <input
+          value={newTask}
+          onChange={(e) => setNewTask(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleAdd();
+          }}
+          placeholder={`Add new ${itemLabel} (Enter)`}
+          aria-label={`New ${itemLabel}`}
+          className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+        />
         <button
-          onClick={handleClear}
-          className="w-full px-4 py-2 text-xs font-medium text-red-600 bg-red-50 dark:bg-red-900/10 dark:text-red-400 border-t border-sage-200 dark:border-slate-700 hover:bg-red-100 dark:hover:bg-red-900/20 transition-colors"
+          type="button"
+          onClick={handleAdd}
+          disabled={!newTask.trim()}
+          aria-label={`Add ${itemLabel}`}
+          className="btn-sage h-8 shrink-0 px-3 text-xs"
         >
-          Clear Completed ({completedCount})
+          <Plus className="h-3.5 w-3.5 sm:mr-1" />
+          Add
+        </button>
+      </div>
+
+      {filteredTasks.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-sage-200 bg-sage-50/60 px-4 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm dark:bg-slate-700 dark:text-slate-400">
+            <Icon className="h-5 w-5" />
+          </span>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{emptyMessage}</p>
+          <p className="mt-1 max-w-[230px] text-xs text-slate-500 dark:text-slate-400">
+            Add one above and it will show up here automatically.
+          </p>
+        </div>
+      ) : (
+        <ul className="flex flex-1 flex-col gap-2.5">
+          {filteredTasks.map((task) => (
+            <li
+              key={task.id}
+              className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                task.completed
+                  ? 'border-sage-100 bg-sage-50/40 dark:border-slate-700/70 dark:bg-slate-800/30'
+                  : 'border-sage-100 bg-sage-50/60 hover:border-sage-200 hover:bg-sage-100/60 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-slate-600 dark:hover:bg-slate-800'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => handleToggle(task.id)}
+                aria-pressed={task.completed}
+                aria-label={task.completed ? `Mark ${task.text} as not done` : `Mark ${task.text} as done`}
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 focus-visible:ring-offset-1 ${
+                  task.completed
+                    ? 'border-sage-600 bg-sage-600 text-white dark:border-sage-500 dark:bg-sage-500'
+                    : 'border-sage-300 bg-white hover:border-sage-500 dark:border-slate-600 dark:bg-slate-800 dark:hover:border-sage-400'
+                }`}
+              >
+                {task.completed && <Check className="h-3 w-3" strokeWidth={3} />}
+              </button>
+
+              {editingId === task.id ? (
+                <input
+                  autoFocus
+                  value={editText}
+                  aria-label="Edit task text"
+                  onChange={(e) => setEditText(e.target.value)}
+                  onBlur={saveEdit}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      saveEdit();
+                    } else if (e.key === 'Escape') {
+                      setEditText(task.text);
+                      setEditingId(null);
+                    }
+                  }}
+                  className="min-w-0 flex-1 rounded-lg border border-sage-300 bg-white px-2.5 py-1 text-sm text-slate-900 focus:border-sage-500 focus:outline-none focus:ring-2 focus:ring-sage-500/30 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                />
+              ) : (
+                <span
+                  onDoubleClick={() => startEdit(task.id, task.text)}
+                  title="Double-click to edit"
+                  className={`min-w-0 flex-1 cursor-text select-text truncate text-sm ${
+                    task.completed
+                      ? 'text-slate-400 line-through dark:text-slate-500'
+                      : 'text-slate-800 dark:text-slate-100'
+                  }`}
+                >
+                  {task.text}
+                </span>
+              )}
+
+              {task.tag && (
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    SUBJECT_COLORS[task.tag] ?? SUBJECT_COLORS.other
+                  }`}
+                >
+                  {SUBJECT_LABELS[task.tag] ?? task.tag}
+                </span>
+              )}
+
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startEdit(task.id, task.text);
+                  }}
+                  aria-label="Edit task"
+                  title="Edit"
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white hover:text-sage-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-sage-300"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDelete(task.id);
+                  }}
+                  aria-label="Delete task"
+                  title="Delete"
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-slate-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {completedCount > 0 && (
+        <button
+          type="button"
+          onClick={handleClear}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/70 px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-900/40 dark:bg-red-900/10 dark:text-red-400 dark:hover:bg-red-900/20"
+        >
+          <Trash2 className="h-3.5 w-3.5" /> Clear Completed ({completedCount})
         </button>
       )}
     </section>

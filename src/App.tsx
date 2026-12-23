@@ -7,6 +7,7 @@ import { PomodoroTimer } from './components/timer/PomodoroTimer';
 import { StudyTimer } from './components/timer/StudyTimer';
 import { NotesEditor } from './components/notes/NotesEditor';
 import { NoteTabs } from './components/notes/NoteTabs';
+import { ChecklistView } from './components/tasks/ChecklistView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { SettingsPage } from './components/settings/Settings';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
@@ -23,6 +24,8 @@ import type {
   BibleQuoteState,
   StudySession,
   SubjectTag,
+  TaskItem,
+  TaskType,
   UserData,
   TimerMode,
 } from '@/types';
@@ -175,7 +178,7 @@ async function syncToSupabase(data: UserData) {
   } catch {}
 }
 
-type AppTab = 'dashboard' | 'notes' | 'analytics' | 'settings';
+type AppTab = 'dashboard' | 'notes' | 'checklist' | 'analytics' | 'settings';
 
 export default function App() {
   const [data, setData] = useState<UserData>(loadData);
@@ -444,6 +447,48 @@ export default function App() {
     }));
   }, []);
 
+  const handleToggleTask = useCallback((id: string) => {
+    setData((prev: UserData) => ({
+      ...prev,
+      tasks: prev.tasks.map((task: TaskItem) =>
+        task.id === id ? { ...task, completed: !task.completed } : task
+      ),
+    }));
+  }, []);
+
+  const handleAddTask = useCallback((text: string, type: TaskType, tag: SubjectTag | null) => {
+    const task: TaskItem = {
+      id: crypto.randomUUID(),
+      text,
+      completed: false,
+      type,
+      tag,
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev: UserData) => ({ ...prev, tasks: [...prev.tasks, task] }));
+  }, []);
+
+  const handleDeleteTask = useCallback((id: string) => {
+    setData((prev: UserData) => ({
+      ...prev,
+      tasks: prev.tasks.filter((task: TaskItem) => task.id !== id),
+    }));
+  }, []);
+
+  const handleEditTask = useCallback((id: string, text: string) => {
+    setData((prev: UserData) => ({
+      ...prev,
+      tasks: prev.tasks.map((task: TaskItem) => (task.id === id ? { ...task, text } : task)),
+    }));
+  }, []);
+
+  const handleClearCompletedTasks = useCallback((type: TaskType) => {
+    setData((prev: UserData) => ({
+      ...prev,
+      tasks: prev.tasks.filter((task: TaskItem) => !(task.completed && task.type === type)),
+    }));
+  }, []);
+
   const handleAdvanceVerse = useCallback(() => {
     setData((prev: UserData) => ({
       ...prev,
@@ -699,6 +744,17 @@ export default function App() {
                 />
               </Panel>
             </>
+          )}
+
+          {activeTab === 'checklist' && (
+            <ChecklistView
+              tasks={data.tasks}
+              onToggle={handleToggleTask}
+              onAdd={handleAddTask}
+              onDelete={handleDeleteTask}
+              onEdit={handleEditTask}
+              onClearCompleted={handleClearCompletedTasks}
+            />
           )}
 
           {activeTab === 'analytics' && <AnalyticsView sessions={data.studyHistory} />}
