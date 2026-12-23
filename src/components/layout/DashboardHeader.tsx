@@ -14,7 +14,7 @@ export function DashboardHeader() {
   });
 
   return (
-    <header className="ds-page-header">
+    <header className="ds-page-header text-center">
       <p className="ds-date-kicker" id="currentDateKicker">
         {dateLabel.toUpperCase()}
       </p>

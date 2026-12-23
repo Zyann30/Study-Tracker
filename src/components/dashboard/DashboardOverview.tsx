@@ -49,9 +49,9 @@ export function RecentSessionsPanel({ sessions }: RecentSessionsPanelProps) {
           {recent.map((session, index) => (
             <li
               key={`${session.date}-${index}`}
-              className="ds-session-row"
+              className="ds-session-row text-center"
             >
-              <div className="ds-session-left">
+              <div className="flex flex-col items-center gap-2">
                 <span className="ds-session-dot" aria-hidden="true" />
                 <span>{formatSessionDate(session.date)}</span>
               </div>
@@ -100,8 +100,8 @@ export function StudyStatsPanel({
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="ds-stat-tile">
-              <div className="flex items-center gap-2">
+            <div key={stat.label} className="ds-stat-tile text-center">
+              <div className="flex flex-col items-center gap-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-sage-600 shadow-sm dark:bg-slate-700 dark:text-sage-300">
                   <Icon className="h-3.5 w-3.5" />
                 </span>
@@ -226,11 +226,11 @@ export function RecentNotesPanel({ notes, onOpenNote, onViewAll }: RecentNotesPa
                   const time = formatNoteTime(note.updatedAt);
                   const tag = note.subjectTag;
                   return (
-                    <button
+                      <button
                       key={note.id}
                       type="button"
                       onClick={() => onOpenNote(note.id)}
-                      className="group flex w-full items-center gap-3 rounded-xl border border-sage-100 bg-sage-50/60 px-3.5 py-3 text-left transition-colors hover:border-sage-200 hover:bg-sage-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                      className="group flex w-full flex-col items-center gap-3 rounded-xl border border-sage-100 bg-sage-50/60 px-3.5 py-3 text-center transition-colors hover:border-sage-200 hover:bg-sage-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-slate-600 dark:hover:bg-slate-800"
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-sage-600 shadow-sm dark:bg-slate-700 dark:text-sage-300">
                         <FileText className="h-4 w-4" />
