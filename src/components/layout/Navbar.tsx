@@ -4,6 +4,7 @@ import {
   FileText,
   ListChecks,
   BarChart3,
+  Settings,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -16,6 +17,7 @@ const TABS = [
   { key: 'notes', label: 'Notes Library', icon: FileText },
   { key: 'checklist', label: 'Checklist', icon: ListChecks },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export function Navbar({
@@ -66,14 +68,6 @@ export function Navbar({
       </nav>
 
       <div className="ds-topbar-right">
-        <button
-          className="ds-settings-link"
-          type="button"
-          onClick={() => setActiveTab('settings')}
-          aria-label="Settings"
-        >
-          Settings
-        </button>
         <div className="ds-status-dots" aria-hidden="true">
           <span className="ds-status-dot" />
           <span className="ds-status-dot" />
