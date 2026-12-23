@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -24,21 +23,15 @@ export function RecentSessionsPanel({ sessions }: RecentSessionsPanelProps) {
 
   return (
     <Panel lgSpan={7} className="flex flex-col">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="icon-tile">
-            <History className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Sessions</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Your latest logged study sessions
-            </p>
+      <div className="ds-card-header">
+        <div className="ds-card-title-group">
+          <span className="ds-card-dot-badge" aria-hidden="true" />
+          <div>
+            <h2 className="ds-card-title">Recent Sessions</h2>
+            <p className="ds-card-subtitle">Your latest logged study sessions</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300">
-          {sessions.length} logged
-        </span>
+        <span className="ds-count-badge">{sessions.length} logged</span>
       </div>
 
       {recent.length === 0 ? (
@@ -52,30 +45,17 @@ export function RecentSessionsPanel({ sessions }: RecentSessionsPanelProps) {
           </p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="ds-sessions-list">
           {recent.map((session, index) => (
             <li
               key={`${session.date}-${index}`}
-              className="flex items-center justify-between gap-3 rounded-xl border border-sage-100 bg-sage-50/60 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/50"
+              className="ds-session-row"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-sage-600 shadow-sm dark:bg-slate-700 dark:text-sage-300">
-                  <CalendarDays className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
-                    {formatSessionDate(session.date)}
-                  </p>
-                  {session.pomodoroCount > 0 && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {session.pomodoroCount} pomodoro{session.pomodoroCount === 1 ? '' : 's'} completed
-                    </p>
-                  )}
-                </div>
+              <div className="ds-session-left">
+                <span className="ds-session-dot" aria-hidden="true" />
+                <span>{formatSessionDate(session.date)}</span>
               </div>
-              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-sage-700 dark:text-sage-300">
-                {formatHMS(session.totalSeconds)}
-              </span>
+              <span className="ds-session-time">{formatHMS(session.totalSeconds)}</span>
             </li>
           ))}
         </ul>
@@ -106,35 +86,28 @@ export function StudyStatsPanel({
 
   return (
     <Panel lgSpan={5} className="flex flex-col">
-      <div className="mb-5 flex items-center gap-3">
-        <span className="icon-tile">
-          <BarChart3 className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Study Statistics</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Today at a glance</p>
+      <div className="ds-card-header">
+        <div className="ds-card-title-group">
+          <span className="ds-card-dot-badge" aria-hidden="true" />
+          <div>
+            <h2 className="ds-card-title">Study Statistics</h2>
+            <p className="ds-card-subtitle">Today at a glance</p>
+          </div>
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-2 gap-3">
+      <div className="ds-stats-grid">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div
-              key={stat.label}
-              className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-sage-100 bg-sage-50/60 p-3.5 dark:border-slate-700 dark:bg-slate-800/50"
-            >
+            <div key={stat.label} className="ds-stat-tile">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-sage-600 shadow-sm dark:bg-slate-700 dark:text-sage-300">
                   <Icon className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400">
-                  {stat.label}
-                </span>
+                <span className="ds-stat-label">{stat.label}</span>
               </div>
-              <p className="font-mono text-lg font-bold tabular-nums text-slate-900 sm:text-xl dark:text-white">
-                {stat.value}
-              </p>
+              <p className="ds-stat-value">{stat.value}</p>
             </div>
           );
         })}
@@ -200,22 +173,18 @@ export function RecentNotesPanel({ notes, onOpenNote, onViewAll }: RecentNotesPa
 
   return (
     <Panel lgSpan={7} className="flex flex-col">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="icon-tile">
-            <FileText className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Notes</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Your notes grouped by date
-            </p>
+      <div className="ds-card-header">
+        <div className="ds-card-title-group">
+          <span className="ds-card-dot-badge" aria-hidden="true" />
+          <div>
+            <h2 className="ds-card-title">Recent Notes</h2>
+            <p className="ds-card-subtitle">Your notes grouped by date</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onViewAll}
-          className="shrink-0 rounded-full border border-sage-200 px-3 py-1 text-[11px] font-semibold text-sage-700 transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-slate-700 dark:text-sage-300 dark:hover:bg-slate-800"
+          className="ds-count-badge"
         >
           View all
         </button>
@@ -241,7 +210,7 @@ export function RecentNotesPanel({ notes, onOpenNote, onViewAll }: RecentNotesPa
           </button>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col gap-4">
+        <div className="ds-notes-panel">
           {groups.map((group) => (
             <div key={group.key} className="space-y-2">
               <div className="flex items-center gap-2 px-0.5">

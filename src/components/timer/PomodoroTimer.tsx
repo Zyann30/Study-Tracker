@@ -24,30 +24,6 @@ const MODE_ICONS: Record<TimerMode, React.ElementType> = {
   longBreak: Mountain,
 };
 
-const MODE_DESCRIPTIONS: Record<TimerMode, string> = {
-  pomodoro: 'Focused work session',
-  shortBreak: 'Quick recharge',
-  longBreak: 'Extended rest',
-};
-
-const MODE_COLORS: Record<TimerMode, string> = {
-  pomodoro: 'bg-sage-600',
-  shortBreak: 'bg-earth-600',
-  longBreak: 'bg-slate-700',
-};
-
-const MODE_PROGRESS_COLORS: Record<TimerMode, string> = {
-  pomodoro: 'bg-sage-500',
-  shortBreak: 'bg-earth-500',
-  longBreak: 'bg-slate-600',
-};
-
-const MODE_DEFAULT_MINUTES: Record<TimerMode, number> = {
-  pomodoro: 25,
-  shortBreak: 5,
-  longBreak: 15,
-};
-
 function formatTime(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const m = Math.floor(safe / 60);
@@ -154,39 +130,25 @@ export function PomodoroTimer({
     [resetTimer]
   );
 
-  const roundsToLongBreak = 4;
-  const currentRoundDisplay = `${Math.min(state.roundCount % roundsToLongBreak, roundsToLongBreak - 1) + 1}/${roundsToLongBreak}`;
-
   const modeDurationSeconds =
-    (state.customDurations[state.mode] ?? MODE_DEFAULT_MINUTES[state.mode]) * 60;
+    (state.customDurations[state.mode] ?? 25) * 60;
   const progressPct = Math.min(
     100,
     Math.max(0, (state.remainingSeconds / Math.max(1, modeDurationSeconds)) * 100)
   );
 
   return (
-    <section className="card flex h-full min-h-[360px] flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="icon-tile">
-            <Timer className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Pomodoro Timer</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Work in focused intervals with short breaks
-            </p>
+    <section className="ds-card timer-card flex h-full min-h-[360px] flex-col p-5 sm:p-6">
+      <div className="ds-card-header">
+        <div className="ds-card-title-group">
+          <span className="ds-card-dot-badge" aria-hidden="true" />
+          <div>
+            <h2 className="ds-card-title">Pomodoro Timer</h2>
           </div>
         </div>
-        <span
-          className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300"
-          title="Sessions completed toward a long break"
-        >
-          {currentRoundDisplay} sessions
-        </span>
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2">
+      <div className="ds-mode-pills" role="tablist" aria-label="Pomodoro modes">
         {MODES.map((mode) => {
           const Icon = MODE_ICONS[mode];
           const isActive = state.mode === mode;
@@ -195,44 +157,30 @@ export function PomodoroTimer({
               key={mode}
               type="button"
               onClick={() => handleModeChange(mode)}
-              aria-pressed={isActive}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-center text-[11px] font-medium leading-tight transition-colors sm:px-3 sm:text-sm ${
-                isActive
-                  ? `${MODE_COLORS[mode]} border-transparent text-white shadow-sm`
-                  : 'border-sage-200/70 bg-sage-50/70 text-slate-600 hover:bg-sage-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-700'
-              }`}
+              data-seconds={(state.customDurations[mode] ?? 25) * 60}
+              className={`ds-mode-pill ${isActive ? 'is-active' : ''}`}
             >
-              <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Icon className="mr-1.5 h-4 w-4" />
               {MODE_LABELS[mode]}
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center py-7">
-        <div className="timer-display text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
-          {formatTime(state.remainingSeconds)}
-        </div>
-        <p className="mt-3 text-sm font-medium text-slate-500 dark:text-slate-400">
-          {MODE_DESCRIPTIONS[state.mode]}
-        </p>
-        <div
-          className="mt-5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-sage-100 dark:bg-slate-700"
-          aria-hidden="true"
-        >
-          <div
-            className={`h-full rounded-full transition-[width] duration-500 ${MODE_PROGRESS_COLORS[state.mode]}`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+      <div className="ds-timer-display" id="pomoDisplay">
+        {formatTime(state.remainingSeconds)}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
+      <div className="ds-progress-track" aria-hidden="true">
+        <div className="ds-progress-fill" id="pomoProgress" style={{ width: `${progressPct}%` }} />
+      </div>
+
+      <div className="ds-btn-row">
         {state.status === 'running' ? (
           <button
             type="button"
             onClick={pauseTimer}
-            className="btn-sage h-11 px-5 sm:min-w-[150px]"
+            className="ds-btn ds-btn-primary"
           >
             <Pause className="mr-2 h-4 w-4" /> Pause
           </button>
@@ -240,7 +188,7 @@ export function PomodoroTimer({
           <button
             type="button"
             onClick={startTimer}
-            className="btn-sage h-11 px-5 sm:min-w-[150px]"
+            className="ds-btn ds-btn-primary"
           >
             <Play className="mr-2 h-4 w-4" />
             {state.status === 'idle' ? 'Start' : 'Resume'}
@@ -249,7 +197,7 @@ export function PomodoroTimer({
         <button
           type="button"
           onClick={() => resetTimer()}
-          className="btn-outline h-11 px-5 sm:min-w-[150px]"
+          className="ds-btn ds-btn-secondary"
         >
           <RotateCcw className="mr-2 h-4 w-4" /> Reset
         </button>

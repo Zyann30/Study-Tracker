@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Play, Pause, Timer, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Play, Pause, RotateCcw, AlertTriangle } from 'lucide-react';
 import { formatHMS } from '@/lib/time';
 import type { StudySession } from '@/types';
 
@@ -121,44 +121,39 @@ export function StudyTimer({
       : 'Ready when you are';
 
   return (
-    <section className="card flex h-full min-h-[360px] flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="icon-tile">
-            <Timer className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Study Timer</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Track your focused study time today
-            </p>
+    <section className="ds-card timer-card flex h-full min-h-[360px] flex-col p-5 sm:p-6">
+      <div className="ds-card-header">
+        <div className="ds-card-title-group">
+          <span className="ds-card-dot-badge" aria-hidden="true" />
+          <div>
+            <h2 className="ds-card-title">Study Timer</h2>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-sage-100 px-2.5 py-1 text-[11px] font-semibold text-sage-700 dark:bg-sage-600/20 dark:text-sage-300">
-          Today
-        </span>
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center py-8">
-        <div className="timer-display text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
+        <div className="ds-timer-display" id="studyTimerDisplay">
           {formatHMS(todaySeconds)}
         </div>
-        <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
+        <p className="ds-timer-status" id="studyTimerStatus">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
-              isRunning ? 'bg-sage-500' : 'bg-sage-300 dark:bg-slate-600'
+              isRunning ? 'bg-green-primary' : 'bg-green-dot dark:bg-slate-600'
             }`}
+            style={{
+              backgroundColor: isRunning ? 'var(--green-primary)' : 'var(--green-dot)',
+            }}
           />
           {statusLabel}
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
+      <div className="ds-btn-row">
         {isRunning ? (
           <button
             type="button"
             onClick={pause}
-            className="btn-sage h-11 px-5 sm:min-w-[150px]"
+            className="ds-btn ds-btn-primary"
           >
             <Pause className="mr-2 h-4 w-4" /> Pause
           </button>
@@ -166,7 +161,7 @@ export function StudyTimer({
           <button
             type="button"
             onClick={start}
-            className="btn-sage h-11 px-5 sm:min-w-[150px]"
+            className="ds-btn ds-btn-primary"
           >
             <Play className="mr-2 h-4 w-4" />
             {todaySeconds > 0 ? 'Resume' : 'Start'}
@@ -176,7 +171,7 @@ export function StudyTimer({
           type="button"
           onClick={() => setShowConfirm(true)}
           disabled={todaySeconds <= 0}
-          className="btn-outline h-11 px-5 sm:min-w-[150px]"
+          className="ds-btn ds-btn-secondary"
         >
           <RotateCcw className="mr-2 h-4 w-4" /> Reset Day
         </button>
@@ -193,7 +188,7 @@ export function StudyTimer({
           aria-modal="true"
           aria-labelledby="reset-day-title"
         >
-          <div className="card w-full max-w-sm shadow-card-hover">
+          <div className="ds-card w-full max-w-sm">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-500 dark:bg-amber-900/20 dark:text-amber-400">
               <AlertTriangle className="h-5 w-5" />
             </div>
@@ -210,7 +205,7 @@ export function StudyTimer({
               <button
                 type="button"
                 onClick={() => setShowConfirm(false)}
-                className="btn-outline h-10 flex-1"
+                className="ds-btn ds-btn-secondary"
               >
                 Cancel
               </button>

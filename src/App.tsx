@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { FileText, Plus } from 'lucide-react';
 import { Navbar } from './components/layout/Navbar';
-import { GridShell, Panel } from './components/layout/GridShell';
+import { DashboardHeader } from './components/layout/DashboardHeader';
 import { PageHeader } from './components/layout/PageHeader';
 import { PomodoroTimer } from './components/timer/PomodoroTimer';
 import { StudyTimer } from './components/timer/StudyTimer';
@@ -10,7 +10,6 @@ import { NoteTabs } from './components/notes/NoteTabs';
 import { ChecklistView } from './components/tasks/ChecklistView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { SettingsPage } from './components/settings/Settings';
-import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import {
   RecentNotesPanel,
   RecentSessionsPanel,
@@ -614,65 +613,77 @@ export default function App() {
           />
         </div>
       ) : (
-        <GridShell>
+        <main className="container">
           {activeTab === 'dashboard' && (
             <>
               <DashboardHeader />
 
-              <Panel bare lgSpan={6}>
-                <StudyTimer
-                  todaySeconds={data.todayStudySeconds}
-                  setTodaySeconds={(v) =>
-                    setData((prev: UserData) => ({ ...prev, todayStudySeconds: v }))
-                  }
-                  studyHistory={data.studyHistory}
-                  setStudyHistory={(v) =>
-                    setData((prev: UserData) => ({ ...prev, studyHistory: v }))
-                  }
-                  onAddSession={handleAddStudySession}
-                />
-              </Panel>
+              <div className="ds-dashboard-stack">
+                <section className="ds-card card p-5 sm:p-6" aria-label="Bible Verse">
+                  <BibleVerseCard
+                    currentIndex={data.bible.currentVerseIndex}
+                    bookmarkedIds={data.bible.bookmarkedVerseIds}
+                    onNext={handleAdvanceVerse}
+                    onToggleBookmark={handleToggleBookmark}
+                  />
+                </section>
 
-              <Panel bare lgSpan={6}>
-                <PomodoroTimer
-                  state={data.pomodoro}
-                  startTimer={handlePomodoroStart}
-                  pauseTimer={handlePomodoroPause}
-                  resetTimer={handlePomodoroReset}
-                  onSessionComplete={handlePomodoroComplete}
-                  soundVolume={data.settings.soundVolume}
-                  notificationsEnabled={data.settings.desktopNotifications}
-                />
-              </Panel>
+                <div className="ds-grid-3">
+                  <section className="ds-card card p-5 sm:p-6 timer-card" aria-label="Study Timer">
+                    <StudyTimer
+                      todaySeconds={data.todayStudySeconds}
+                      setTodaySeconds={(v) =>
+                        setData((prev: UserData) => ({ ...prev, todayStudySeconds: v }))
+                      }
+                      studyHistory={data.studyHistory}
+                      setStudyHistory={(v) =>
+                        setData((prev: UserData) => ({ ...prev, studyHistory: v }))
+                      }
+                      onAddSession={handleAddStudySession}
+                    />
+                  </section>
 
-              <RecentSessionsPanel sessions={data.studyHistory} />
+                  <section className="ds-card card p-5 sm:p-6 timer-card" aria-label="Pomodoro Timer">
+                    <PomodoroTimer
+                      state={data.pomodoro}
+                      startTimer={handlePomodoroStart}
+                      pauseTimer={handlePomodoroPause}
+                      resetTimer={handlePomodoroReset}
+                      onSessionComplete={handlePomodoroComplete}
+                      soundVolume={data.settings.soundVolume}
+                      notificationsEnabled={data.settings.desktopNotifications}
+                    />
+                  </section>
 
-              <StudyStatsPanel
-                todaySeconds={data.todayStudySeconds}
-                pomodoroRounds={data.pomodoro.roundCount}
-                sessionsCount={data.studyHistory.length}
-                notesCount={data.notes.length}
-              />
+                  <section className="ds-card card p-5 sm:p-6 notes-card" aria-label="Recent Notes">
+                    <RecentNotesPanel
+                      notes={data.notes}
+                      onOpenNote={handleOpenNote}
+                      onViewAll={handleOpenNotesLibrary}
+                    />
+                  </section>
+                </div>
 
-              <Panel bare lgSpan={5}>
-                <BibleVerseCard
-                  currentIndex={data.bible.currentVerseIndex}
-                  bookmarkedIds={data.bible.bookmarkedVerseIds}
-                  onNext={handleAdvanceVerse}
-                  onToggleBookmark={handleToggleBookmark}
-                />
-              </Panel>
+                <div className="ds-grid-2">
+                  <section className="ds-card card p-5 sm:p-6" aria-label="Recent Sessions">
+                    <RecentSessionsPanel sessions={data.studyHistory} />
+                  </section>
 
-              <RecentNotesPanel
-                notes={data.notes}
-                onOpenNote={handleOpenNote}
-                onViewAll={handleOpenNotesLibrary}
-              />
+                  <section className="ds-card card p-5 sm:p-6" aria-label="Study Statistics">
+                    <StudyStatsPanel
+                      todaySeconds={data.todayStudySeconds}
+                      pomodoroRounds={data.pomodoro.roundCount}
+                      sessionsCount={data.studyHistory.length}
+                      notesCount={data.notes.length}
+                    />
+                  </section>
+                </div>
+              </div>
             </>
           )}
 
           {activeTab === 'notes' && (
-            <>
+            <div className="container">
               <PageHeader
                 eyebrow="Study workspace"
                 eyebrowIcon={FileText}
@@ -699,75 +710,85 @@ export default function App() {
                 }
               />
 
-              <Panel lgSpan={4} className="flex flex-col">
-                <div className="mb-5 flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="icon-tile">
-                      <FileText className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Your Notes
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {data.notes.length} note{data.notes.length === 1 ? '' : 's'} saved
-                      </p>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:px-8 mt-6">
+                <div className="lg:col-span-4 flex flex-col">
+                  <div className="mb-5 flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="icon-tile">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                          Your Notes
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {data.notes.length} note{data.notes.length === 1 ? '' : 's'} saved
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAddNote()}
+                      className="btn-sage h-9 shrink-0 px-3 text-xs"
+                      aria-label="Add note"
+                    >
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      New
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAddNote()}
-                    className="btn-sage h-9 shrink-0 px-3 text-xs"
-                    aria-label="Add note"
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    New
-                  </button>
+                  <NoteTabs
+                    notes={data.notes}
+                    activeNoteId={resolvedNoteId}
+                    onSelect={setActiveNoteId}
+                    onDelete={handleDeleteNote}
+                    onRename={handleRenameNote}
+                  />
                 </div>
-                <NoteTabs
-                  notes={data.notes}
-                  activeNoteId={resolvedNoteId}
-                  onSelect={setActiveNoteId}
-                  onDelete={handleDeleteNote}
-                  onRename={handleRenameNote}
-                />
-              </Panel>
 
-              <Panel bare lgSpan={8}>
-                <NotesEditor
-                  notes={data.notes}
-                  activeNoteId={resolvedNoteId}
-                  onNoteChange={handleNoteChange}
-                  onAddNote={handleAddNote}
-                  onDeleteNote={handleDeleteNote}
-                  saveStatus={saveStatus}
-                />
-              </Panel>
-            </>
+                <div className="lg:col-span-8">
+                  <NotesEditor
+                    notes={data.notes}
+                    activeNoteId={resolvedNoteId}
+                    onNoteChange={handleNoteChange}
+                    onAddNote={handleAddNote}
+                    onDeleteNote={handleDeleteNote}
+                    saveStatus={saveStatus}
+                  />
+                </div>
+              </div>
+            </div>
           )}
 
           {activeTab === 'checklist' && (
-            <ChecklistView
-              tasks={data.tasks}
-              onToggle={handleToggleTask}
-              onAdd={handleAddTask}
-              onDelete={handleDeleteTask}
-              onEdit={handleEditTask}
-              onClearCompleted={handleClearCompletedTasks}
-            />
+            <div className="container">
+              <ChecklistView
+                tasks={data.tasks}
+                onToggle={handleToggleTask}
+                onAdd={handleAddTask}
+                onDelete={handleDeleteTask}
+                onEdit={handleEditTask}
+                onClearCompleted={handleClearCompletedTasks}
+              />
+            </div>
           )}
 
-          {activeTab === 'analytics' && <AnalyticsView sessions={data.studyHistory} />}
+          {activeTab === 'analytics' && (
+            <div className="container">
+              <AnalyticsView sessions={data.studyHistory} />
+            </div>
+          )}
 
           {activeTab === 'settings' && (
-            <SettingsPage
-              settings={data.settings}
-              onSettingsChange={handleSettingsChange}
-              onExport={handleExportData}
-              onImport={handleImportData}
-            />
+            <div className="container">
+              <SettingsPage
+                settings={data.settings}
+                onSettingsChange={handleSettingsChange}
+                onExport={handleExportData}
+                onImport={handleImportData}
+              />
+            </div>
           )}
-        </GridShell>
+        </main>
       )}
     </div>
   );
