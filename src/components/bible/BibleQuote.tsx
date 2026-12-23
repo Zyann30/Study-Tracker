@@ -28,7 +28,7 @@ export function BibleVerseCard({
   }, [onNext, safeIndex]);
 
   return (
-    <section className="ds-card flex h-full min-h-[320px] flex-col p-4 sm:p-5">
+    <section className="ds-card flex h-full min-h-[110px] flex-col p-4 sm:p-5">
       <div className="ds-card-header">
         <div className="ds-card-title-group">
           <span className="ds-card-dot-badge" aria-hidden="true" />
@@ -46,7 +46,7 @@ export function BibleVerseCard({
         <div className="ds-verse-ref">{quote.reference}</div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 px-4 sm:px-5">
+      <div className="mt-3 flex items-center justify-between gap-3 px-4 sm:px-5">
         <button
           type="button"
           onClick={() => onToggleBookmark(quote.id)}

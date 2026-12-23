@@ -111,7 +111,7 @@ export function NoteTab({ note, active, onSelect, onDelete, onRename }: NoteTabP
   return (
     <div className="relative">
       {confirmDelete ? (
-        <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-sage-200 bg-white p-3 shadow-card dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-sage-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
           <p className="mb-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
             Delete this note?
           </p>
