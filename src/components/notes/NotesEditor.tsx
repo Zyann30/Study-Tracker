@@ -1,28 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Plus, Download, Clock as ClockIcon, FileText } from 'lucide-react';
+import { Plus, Download, Clock as ClockIcon, FileText, Check } from 'lucide-react';
 import type { Note, SubjectTag } from '@/types';
+import { SUBJECT_COLORS, SUBJECT_LABELS, SUBJECT_TAGS } from '@/lib/subjects';
+import { formatNoteDateTime } from '@/lib/notes';
 import { FormattingToolbar } from './NoteEditorParts';
-
-const SUBJECT_TAGS: SubjectTag[] = ['accounting', 'history', 'reviewer', 'math', 'science', 'english', 'other'];
-const SUBJECT_LABELS: Record<SubjectTag, string> = {
-  accounting: 'Accounting',
-  history: 'History',
-  reviewer: 'Reviewer',
-  math: 'Math',
-  science: 'Science',
-  english: 'English',
-  other: 'Other',
-};
-
-const SUBJECT_COLORS: Record<SubjectTag, string> = {
-  accounting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  history: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-  reviewer: 'bg-sage-100 text-sage-700 dark:bg-slate-700 dark:text-sage-300',
-  math: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-  science: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-  english: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300',
-  other: 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300',
-};
 
 function applyFormat(content: string, format: string): string {
   const selection = window.getSelection();
@@ -61,6 +42,11 @@ function applyFormat(content: string, format: string): string {
   }
 
   return text.slice(0, start) + replacement + text.slice(end);
+}
+
+function countWords(content: string): number {
+  const trimmed = content.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
 interface NotesEditorProps {
@@ -185,7 +171,7 @@ export function NotesEditor({
   if (!activeNote) {
     return (
       <section className="card flex h-full min-h-[420px] flex-col">
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="icon-tile">
               <FileText className="h-4 w-4" />
@@ -200,9 +186,9 @@ export function NotesEditor({
           <button
             type="button"
             onClick={() => setShowNewNote(true)}
-            className="btn-sage h-10 shrink-0"
+            className="btn-sage h-9 shrink-0 px-3 text-xs"
           >
-            <Plus className="mr-2 h-4 w-4" /> New Note
+            <Plus className="mr-1.5 h-4 w-4" /> New Note
           </button>
         </div>
 
@@ -216,29 +202,56 @@ export function NotesEditor({
           <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
             Create or select a note to start writing. Your notes auto-save and won't erase on exit.
           </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {['Auto-save', 'Formatting toolbar', 'Export as Markdown'].map((hint) => (
+              <span
+                key={hint}
+                className="rounded-full border border-sage-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+              >
+                {hint}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
     );
   }
 
+  const wordCount = countWords(activeNote.content);
+  const editedLabel = formatNoteDateTime(activeNote.updatedAt);
+
   return (
     <section className="card flex h-full min-h-[420px] flex-col">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">
-            {activeNote.title}
-          </h2>
-          <span
-            className={`shrink-0 rounded px-2 py-0.5 text-xs font-medium ${SUBJECT_COLORS[activeNote.subjectTag]}`}
-          >
-            {SUBJECT_LABELS[activeNote.subjectTag]}
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="icon-tile">
+            <FileText className="h-4 w-4" />
           </span>
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">
+                {activeNote.title}
+              </h2>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset ring-black/5 dark:ring-white/10 ${
+                  SUBJECT_COLORS[activeNote.subjectTag] ?? SUBJECT_COLORS.other
+                }`}
+              >
+                {SUBJECT_LABELS[activeNote.subjectTag] ?? activeNote.subjectTag}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {wordCount} word{wordCount === 1 ? '' : 's'}
+              {' · '}
+              {editedLabel ? `Edited ${editedLabel}` : 'Saved locally'}
+            </p>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={exportNote}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-sage-50 hover:text-sage-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-sage-300"
+            className="btn-outline h-9 w-9 px-0"
             aria-label="Export note"
             title="Export note"
           >
@@ -247,7 +260,7 @@ export function NotesEditor({
           <button
             type="button"
             onClick={() => setShowNewNote(true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-sage-50 hover:text-sage-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-sage-300"
+            className="btn-outline h-9 w-9 px-0 text-sage-700 dark:text-sage-300"
             aria-label="New note"
             title="New note"
           >
@@ -258,45 +271,47 @@ export function NotesEditor({
 
       {newNoteForm}
 
-      <FormattingToolbar
-        onFormat={handleFormat}
-        onInsertLine={handleInsertLine}
-        activeFormats={activeFormatsRef.current}
-      />
+      <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-sage-200/80 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900/40">
+        <FormattingToolbar
+          onFormat={handleFormat}
+          onInsertLine={handleInsertLine}
+          activeFormats={activeFormatsRef.current}
+        />
 
-      <div className="relative flex-1">
         <textarea
           ref={contentRef}
           value={activeNote.content}
           onChange={handleContentChange}
-          className="h-full min-h-[280px] w-full resize-none border-none bg-transparent p-4 font-sans leading-relaxed text-slate-900 focus:outline-none dark:text-slate-100"
+          className="min-h-[320px] w-full flex-1 resize-none bg-transparent px-4 py-4 text-[15px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
           placeholder="Start writing your notes..."
           spellCheck={false}
         />
-      </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-b-lg border-t border-sage-200 bg-sage-50 px-4 py-3 text-xs dark:border-slate-700 dark:bg-slate-800/50">
-        <span
-          className={`flex items-center gap-1 font-medium ${
-            saveStatus === 'saving'
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-sage-600 dark:text-sage-400'
-          }`}
-        >
-          {saveStatus === 'saving' ? (
-            <>
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />{' '}
-              Saving...
-            </>
-          ) : saveStatus === 'saved' ? (
-            <>
-              <ClockIcon className="h-3 w-3" /> Auto-Saved
-            </>
-          ) : (
-            'Ready'
-          )}
-        </span>
-        <span className="text-slate-400 dark:text-slate-500">Won't erase on exit</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sage-100 bg-sage-50/70 px-4 py-3 text-xs dark:border-slate-700 dark:bg-slate-800/50">
+          <span
+            className={`flex items-center gap-1.5 font-medium ${
+              saveStatus === 'saving'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-sage-700 dark:text-sage-400'
+            }`}
+          >
+            {saveStatus === 'saving' ? (
+              <>
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />{' '}
+                Saving...
+              </>
+            ) : saveStatus === 'saved' ? (
+              <>
+                <Check className="h-3.5 w-3.5" /> Auto-Saved
+              </>
+            ) : (
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-sage-500" /> Ready
+              </>
+            )}
+          </span>
+          <span className="text-slate-400 dark:text-slate-500">Won't erase on exit · Saved locally</span>
+        </div>
       </div>
     </section>
   );

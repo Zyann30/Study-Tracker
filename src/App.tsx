@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { BarChart3, FileText, Plus } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import { Navbar } from './components/layout/Navbar';
 import { GridShell, Panel } from './components/layout/GridShell';
+import { PageHeader } from './components/layout/PageHeader';
 import { PomodoroTimer } from './components/timer/PomodoroTimer';
 import { StudyTimer } from './components/timer/StudyTimer';
 import { NotesEditor } from './components/notes/NotesEditor';
 import { NoteTabs } from './components/notes/NoteTabs';
+import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { SettingsPage } from './components/settings/Settings';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import {
@@ -505,28 +507,22 @@ export default function App() {
     return JSON.stringify(data, null, 2);
   }, [data]);
 
-  const handleImportData = useCallback((json: string) => {
+  const handleImportData = useCallback((json: string): boolean => {
     try {
-      const parsed = JSON.parse(json) as Partial<UserData>;
-      setData(buildUserData(parsed));
-    } catch {}
+      const parsed: unknown = JSON.parse(json);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+      setData(buildUserData(parsed as Partial<UserData>));
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const resolvedNoteId = data.notes.some((n) => n.id === activeNoteId)
     ? activeNoteId
     : (data.notes[0]?.id ?? null);
 
-  const weeklyDays = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - i));
-    const session = data.studyHistory.find(
-      (s: StudySession) => new Date(s.date).toDateString() === date.toDateString()
-    );
-    const hours = session ? session.totalSeconds / 3600 : 0;
-    return { date, hours, isToday: i === 6 };
-  });
-  const weeklyMaxHours = Math.max(...weeklyDays.map((d) => d.hours), 0);
-  const weeklyTotalHours = weeklyDays.reduce((sum, d) => sum + d.hours, 0);
+  const notesSubjectCount = new Set(data.notes.map((n: Note) => n.subjectTag)).size;
 
   return (
     <div className="min-h-svh bg-cream-50 dark:bg-slate-900 transition-colors duration-300">
@@ -632,28 +628,54 @@ export default function App() {
 
           {activeTab === 'notes' && (
             <>
+              <PageHeader
+                eyebrow="Study workspace"
+                eyebrowIcon={FileText}
+                title="Notes Library"
+                description="Capture, organize, and export your study notes. Everything auto-saves in this browser."
+                actions={
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50/70 px-3 py-1.5 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                      <FileText className="h-3.5 w-3.5 text-sage-600 dark:text-sage-400" />
+                      {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50/70 px-3 py-1.5 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                      {notesSubjectCount} subject{notesSubjectCount === 1 ? '' : 's'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAddNote()}
+                      className="btn-sage h-10 px-4 text-xs"
+                      aria-label="New note from header"
+                    >
+                      <Plus className="mr-1.5 h-4 w-4" /> New note
+                    </button>
+                  </>
+                }
+              />
+
               <Panel lgSpan={4} className="flex flex-col">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="icon-tile">
                       <FileText className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Notes Library
+                        Your Notes
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
+                        {data.notes.length} note{data.notes.length === 1 ? '' : 's'} saved
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleAddNote()}
-                    className="btn-sage h-9 px-3 text-xs"
+                    className="btn-sage h-9 shrink-0 px-3 text-xs"
                     aria-label="Add note"
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus className="mr-1.5 h-4 w-4" />
                     New
                   </button>
                 </div>
@@ -679,87 +701,15 @@ export default function App() {
             </>
           )}
 
-          {activeTab === 'analytics' && (
-            <Panel lgSpan={12}>
-              <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="icon-tile">
-                    <BarChart3 className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                      Weekly Recap
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Study hours over the last 7 days
-                    </p>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-sage-200 bg-sage-50/60 px-4 py-2 dark:border-slate-700 dark:bg-slate-800/50">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    7-day total
-                  </p>
-                  <p className="font-mono text-lg font-bold tabular-nums text-sage-700 dark:text-sage-300">
-                    {weeklyTotalHours.toFixed(1)}h
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-sage-100 bg-sage-50/40 px-3 py-5 sm:px-6 dark:border-slate-700 dark:bg-slate-800/40">
-                <div className="flex items-end justify-between gap-2 sm:gap-4">
-                  {weeklyDays.map((day, i) => {
-                    const scale = Math.max(weeklyMaxHours, 1);
-                    const heightPct =
-                      day.hours > 0 ? Math.max((day.hours / scale) * 100, 8) : 3;
-                    return (
-                      <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-                        <span className="text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                          {day.hours > 0 ? `${day.hours.toFixed(1)}h` : '0h'}
-                        </span>
-                        <div className="flex h-36 w-full max-w-10 items-end">
-                          <div
-                            className={`w-full rounded-t-md ${
-                              day.hours > 0
-                                ? 'bg-sage-600 dark:bg-sage-500'
-                                : 'bg-sage-200 dark:bg-slate-700'
-                            } ${
-                              day.isToday
-                                ? 'ring-2 ring-sage-300 ring-offset-1 dark:ring-sage-600 dark:ring-offset-slate-800'
-                                : ''
-                            }`}
-                            style={{ height: `${heightPct}%` }}
-                            title={`${day.date.toLocaleDateString()}: ${day.hours.toFixed(1)}h`}
-                          />
-                        </div>
-                        <span
-                          className={`text-[11px] font-medium uppercase ${
-                            day.isToday
-                              ? 'text-sage-700 dark:text-sage-300'
-                              : 'text-slate-400'
-                          }`}
-                        >
-                          {day.date.toLocaleDateString(undefined, { weekday: 'short' })}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-                Study hours over the last 7 days based on logged sessions.
-              </p>
-            </Panel>
-          )}
+          {activeTab === 'analytics' && <AnalyticsView sessions={data.studyHistory} />}
 
           {activeTab === 'settings' && (
-            <Panel bare lgSpan={12}>
-              <SettingsPage
-                settings={data.settings}
-                onSettingsChange={handleSettingsChange}
-                onExport={handleExportData}
-                onImport={handleImportData}
-              />
-            </Panel>
+            <SettingsPage
+              settings={data.settings}
+              onSettingsChange={handleSettingsChange}
+              onExport={handleExportData}
+              onImport={handleImportData}
+            />
           )}
         </GridShell>
       )}

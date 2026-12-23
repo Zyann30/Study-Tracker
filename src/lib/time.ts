@@ -5,3 +5,13 @@ export function formatHMS(totalSeconds: number): string {
   const s = safe % 60;
   return [h, m, s].map((v) => v.toString().padStart(2, '0')).join(':');
 }
+
+export function formatSessionDate(date: string): string {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}

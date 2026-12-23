@@ -8,18 +8,10 @@ import {
   Timer,
 } from 'lucide-react';
 import { Panel } from '@/components/layout/GridShell';
-import { formatHMS } from '@/lib/time';
-import type { Note, StudySession, SubjectTag } from '@/types';
-
-function formatSessionDate(date: string): string {
-  const parsed = new Date(date);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return parsed.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+import { formatHMS, formatSessionDate } from '@/lib/time';
+import { SUBJECT_COLORS, SUBJECT_LABELS } from '@/lib/subjects';
+import { formatNoteTime, noteSnippet } from '@/lib/notes';
+import type { Note, StudySession } from '@/types';
 
 interface RecentSessionsPanelProps {
   sessions: StudySession[];
@@ -149,41 +141,6 @@ export function StudyStatsPanel({
       </div>
     </Panel>
   );
-}
-
-const NOTE_TAG_LABELS: Record<SubjectTag, string> = {
-  accounting: 'Accounting',
-  history: 'History',
-  reviewer: 'Reviewer',
-  math: 'Math',
-  science: 'Science',
-  english: 'English',
-  other: 'Other',
-};
-
-const NOTE_TAG_COLORS: Record<SubjectTag, string> = {
-  accounting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  history: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-  reviewer: 'bg-sage-100 text-sage-700 dark:bg-sage-600/20 dark:text-sage-300',
-  math: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-  science: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-  english: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300',
-  other: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
-};
-
-function noteSnippet(content: string): string {
-  return content
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\*\*|\*|`/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 110);
-}
-
-function formatNoteTime(date: string): string {
-  const parsed = new Date(date);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 interface NoteGroup {
@@ -326,10 +283,10 @@ export function RecentNotesPanel({ notes, onOpenNote, onViewAll }: RecentNotesPa
                       <span className="flex shrink-0 flex-col items-end gap-1">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                            NOTE_TAG_COLORS[tag] ?? NOTE_TAG_COLORS.other
+                            SUBJECT_COLORS[tag] ?? SUBJECT_COLORS.other
                           }`}
                         >
-                          {NOTE_TAG_LABELS[tag] ?? tag}
+                          {SUBJECT_LABELS[tag] ?? tag}
                         </span>
                         {time && (
                           <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
