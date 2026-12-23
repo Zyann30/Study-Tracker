@@ -121,7 +121,7 @@ export function StudyTimer({
       : 'Ready when you are';
 
   return (
-    <section className="ds-card timer-card flex h-full min-h-[360px] flex-col p-5 sm:p-6">
+    <section className="ds-card timer-card flex h-full min-h-[360px] flex-col p-4 sm:p-5">
       <div className="ds-card-header">
         <div className="ds-card-title-group">
           <span className="ds-card-dot-badge" aria-hidden="true" />

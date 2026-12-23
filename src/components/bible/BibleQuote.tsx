@@ -28,7 +28,7 @@ export function BibleVerseCard({
   }, [onNext, safeIndex]);
 
   return (
-    <section className="ds-card flex h-full min-h-[320px] flex-col p-5 sm:p-6">
+    <section className="ds-card flex h-full min-h-[320px] flex-col p-4 sm:p-5">
       <div className="ds-card-header">
         <div className="ds-card-title-group">
           <span className="ds-card-dot-badge" aria-hidden="true" />

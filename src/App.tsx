@@ -605,7 +605,7 @@ export default function App() {
               <DashboardHeader />
 
               <div className="ds-dashboard-stack">
-                <section className="ds-card card p-5 sm:p-6" aria-label="Bible Verse">
+                <section className="ds-card card p-4 sm:p-5" aria-label="Bible Verse">
                   <BibleVerseCard
                     currentIndex={data.bible.currentVerseIndex}
                     bookmarkedIds={data.bible.bookmarkedVerseIds}
@@ -615,7 +615,7 @@ export default function App() {
                 </section>
 
                 <div className="ds-grid-3">
-                  <section className="ds-card card p-5 sm:p-6 timer-card" aria-label="Study Timer">
+                  <section className="ds-card card p-4 sm:p-5 timer-card" aria-label="Study Timer">
                     <StudyTimer
                       todaySeconds={data.todayStudySeconds}
                       setTodaySeconds={(v) =>
@@ -629,7 +629,7 @@ export default function App() {
                     />
                   </section>
 
-                  <section className="ds-card card p-5 sm:p-6 timer-card" aria-label="Pomodoro Timer">
+                  <section className="ds-card card p-4 sm:p-5 timer-card" aria-label="Pomodoro Timer">
                     <PomodoroTimer
                       state={data.pomodoro}
                       startTimer={handlePomodoroStart}
@@ -641,7 +641,7 @@ export default function App() {
                     />
                   </section>
 
-                  <section className="ds-card card p-5 sm:p-6 notes-card" aria-label="Recent Notes">
+                  <section className="ds-card card p-4 sm:p-5 notes-card" aria-label="Recent Notes">
                     <RecentNotesPanel
                       notes={data.notes}
                       onOpenNote={handleOpenNote}
@@ -651,11 +651,11 @@ export default function App() {
                 </div>
 
                 <div className="ds-grid-2">
-                  <section className="ds-card card p-5 sm:p-6" aria-label="Recent Sessions">
+                  <section className="ds-card card p-4 sm:p-5" aria-label="Recent Sessions">
                     <RecentSessionsPanel sessions={data.studyHistory} />
                   </section>
 
-                  <section className="ds-card card p-5 sm:p-6" aria-label="Study Statistics">
+                  <section className="ds-card card p-4 sm:p-5" aria-label="Study Statistics">
                     <StudyStatsPanel
                       todaySeconds={data.todayStudySeconds}
                       pomodoroRounds={data.pomodoro.roundCount}
